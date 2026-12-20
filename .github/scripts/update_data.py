@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 """
-Atualiza data/meta_data.json automaticamente 2x ao dia a partir das duas fontes:
-  1. Meta OPTCG (OP18 - Large Official Events): JSON estático oficial do site
-     https://carloshximenes.github.io/meta-optcg/data/OP18.json (+ cards.json)
-  2. TCG Matchmaking (/matchups, dataset LW - Standard): via Playwright usando
-     opcionalmente o secret TCGMATCHMAKING_STORAGE_STATE (sessão autenticada Yonko).
+Atualiza data/meta_data.json automaticamente 2x ao dia usando exclusivamente:
+  1. Egman Events (Torneios, Top Cuts e Decklists):
+     - https://deckbuilder.egmanevents.com/api/tournaments/optcg
+     - https://deckbuilder.egmanevents.com/api/cards/optcg
+  2. TCG Matchmaking (Matriz de Matchups / Win Rate / Volume de Partidas):
+     - https://stats.tcgmatchmaking.com/matchups (via Playwright + secret
+       TCGMATCHMAKING_STORAGE_STATE para sessão autenticada CrewMate/Yonko).
 
-Segurança contra corrupção de dados:
-  - Nunca sobrescreve data/meta_data.json se a coleta da Fonte 1 falhar ou vier vazia.
-  - Se a Fonte 2 exigir login (HTTP 401 / redirect /upgrade) e --preserve-s2-on-auth
-    estiver ativo, preserva a matriz existente de data/meta_data.json sem inventar dados.
-  - Escrita atômica via arquivo temporário + os.replace().
+Regra estrita de segurança:
+  - data/meta_data.json é sobrescrito APENAS se AMBAS as coletas (Fonte 1 e
+    Fonte 2) forem bem-sucedidas e passarem na validação mínima.
+  - Gravação atômica via arquivo temporário + os.replace().
 """
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import sys
@@ -24,15 +24,23 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 import requests
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA_PATH = ROOT / "data" / "meta_data.json"
 FORMAT_CODE = os.environ.get("OPTCG_FORMAT", "OP18")
-META_OPTCG_BASE = "https://carloshximenes.github.io/meta-optcg"
+EVENT_TYPE_FILTER = os.environ.get("OPTCG_EVENT_TYPE", "Large Official Event")
+
+EGMAN_BASE = "https://deckbuilder.egmanevents.com"
+EGMAN_TOURNAMENTS_URL = f"{EGMAN_BASE}/optcg/tournaments?format={FORMAT_CODE}"
+EGMAN_API_TOURNAMENTS = f"{EGMAN_BASE}/api/tournaments/optcg"
+EGMAN_API_CARDS = f"{EGMAN_BASE}/api/cards/optcg"
 TCGM_MATCHUPS_URL = "https://stats.tcgmatchmaking.com/matchups"
+
 BRT = timezone(timedelta(hours=-3))
+HEADERS = {"User-Agent": "OPTCG-Meta-Analytics-Updater/2.0 (+https://github.com/juliox88/macauba_project)"}
 
 
 def now_brt() -> datetime:
@@ -43,35 +51,94 @@ def fmt_brt(dt: datetime) -> str:
     return dt.strftime("%d/%m/%Y às %H:%M")
 
 
-def fetch_source1_meta_optcg(fmt: str = FORMAT_CODE) -> dict[str, Any]:
-    """Coleta OP18.json + cards.json filtrando estritamente Large Official Events."""
-    headers = {"User-Agent": "OPTCG-Meta-Analytics-Updater/1.0"}
-    r_events = requests.get(f"{META_OPTCG_BASE}/data/{fmt}.json", headers=headers, timeout=30)
-    r_events.raise_for_status()
-    raw = r_events.json()
+def parse_egman_deck_url(url: str, leader_code: str) -> dict[str, int]:
+    """
+    Decodifica URLs do Egman Events:
+      https://deckbuilder.egmanevents.com/?deck=CODE:QTY,CODE:QTY,...&type=optcg
+    Ignora a própria carta do líder.
+    """
+    if not url or not isinstance(url, str):
+        return {}
+    parsed = urlparse(url)
+    deck_param = parse_qs(parsed.query).get("deck", [""])[0]
+    if not deck_param:
+        return {}
+    cards: dict[str, int] = {}
+    for token in deck_param.split(","):
+        token = token.strip()
+        if ":" not in token:
+            continue
+        cid, raw_qty = token.split(":", 1)
+        cid = cid.strip()
+        try:
+            qty = int(raw_qty.strip())
+        except ValueError:
+            continue
+        if cid and cid != leader_code and qty > 0:
+            cards[cid] = cards.get(cid, 0) + qty
+    return cards
 
-    r_cards = requests.get(f"{META_OPTCG_BASE}/data/cards.json", headers=headers, timeout=30)
-    r_cards.raise_for_status()
-    cards_db = r_cards.json()
 
-    tournaments = raw.get("tournaments", raw if isinstance(raw, list) else [])
-    large_events = [
-        t for t in tournaments
-        if str(t.get("eventType") or t.get("type") or "").strip() == "Large Official Event"
+def fetch_json_with_fallback(url: str, timeout: int = 45) -> Any:
+    """Tenta requests direto; se falhar por bloqueio HTTP, tenta via Playwright."""
+    try:
+        r = requests.get(url, headers=HEADERS, timeout=timeout)
+        r.raise_for_status()
+        return r.json()
+    except Exception as req_err:
+        print(f"      Aviso: GET direto em {url} falhou ({req_err}); tentando via Playwright...")
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page()
+            resp = page.goto(url, wait_until="networkidle", timeout=60000)
+            if not resp or resp.status != 200:
+                status = resp.status if resp else "sem resposta"
+                browser.close()
+                raise RuntimeError(f"Playwright falhou em {url}: HTTP {status}")
+            text = page.evaluate("() => document.body.innerText")
+            browser.close()
+        return json.loads(text)
+
+
+def fetch_source1_egman(fmt: str = FORMAT_CODE, event_type: str = EVENT_TYPE_FILTER) -> dict[str, Any]:
+    """Coleta torneios OP18 e catálogo de cartas diretamente da API pública do Egman Events."""
+    tournaments_raw = fetch_json_with_fallback(EGMAN_API_TOURNAMENTS, timeout=60)
+    cards_raw = fetch_json_with_fallback(EGMAN_API_CARDS, timeout=45)
+
+    if not isinstance(tournaments_raw, list) or not isinstance(cards_raw, list):
+        raise RuntimeError("Schema inesperado nas APIs do Egman Events (esperada lista JSON).")
+
+    # Índice card_code -> nome/cor
+    cards_db: dict[str, dict[str, Any]] = {}
+    for c in cards_raw:
+        if isinstance(c, dict) and c.get("card_code"):
+            cards_db[str(c["card_code"]).strip()] = c
+
+    # Filtrar pelo set_group (ex.: OP18) e event_type (ex.: Large Official Event)
+    filtered = [
+        t for t in tournaments_raw
+        if isinstance(t, dict)
+        and str(t.get("set_group") or "").strip().upper() == fmt.upper()
+        and (not event_type or str(t.get("event_type") or "").strip() == event_type)
     ]
-    if not large_events:
-        raise RuntimeError(f"Nenhum torneio 'Large Official Event' encontrado em {fmt}.json")
+    if not filtered:
+        raise RuntimeError(f"Nenhum torneio encontrado no Egman Events para set_group={fmt!r}, event_type={event_type!r}.")
 
-    dates = sorted([str(t.get("date", ""))[:10] for t in large_events if t.get("date")])
+    # Mais recentes primeiro
+    filtered.sort(key=lambda t: str(t.get("start_date") or ""), reverse=True)
+    dates = sorted([str(t.get("start_date") or "")[:10] for t in filtered if t.get("start_date")])
     date_range = f"{dates[0]} a {dates[-1]}" if dates else "N/D"
 
     stats: dict[str, dict[str, Any]] = defaultdict(lambda: {
-        "name": "", "top_cut": 0, "decklists": 0, "titles": 0,
+        "name": "", "color": "—", "top_cut": 0, "decklists": 0, "titles": 0,
         "t32": 0, "t16": 0, "t8": 0, "t4": 0,
         "played": 0, "conv_num": 0, "conv_den": 0,
-        "card_lists": [],  # list[dict[code, qty]]
+        "card_lists": [],
     })
 
+    tournaments_out: list[dict[str, Any]] = []
     top_cut_total = 0
     decklists_total = 0
     played_total = 0
@@ -79,41 +146,79 @@ def fetch_source1_meta_optcg(fmt: str = FORMAT_CODE) -> dict[str, Any]:
     conv_events = 0
     conv_entries = 0
 
-    for t in large_events:
-        results = t.get("results") or []
-        breakdown = t.get("breakdown") or []
-        coverage = float(t.get("coverage") or 0.0)
-        published_depth = max((int(r.get("placement") or 0) for r in results), default=0)
+    for t in filtered:
+        tid = str(t.get("id") or "").strip()
+        tname = str(t.get("tournament_name") or "").strip()
+        tdate = str(t.get("start_date") or "")[:10]
+        pcount = t.get("player_count")
+        players_int = int(pcount) if isinstance(pcount, (int, float)) and pcount > 0 else None
+        results = t.get("tournament_results") or []
+        breakdown = t.get("leader_breakdown") or []
 
-        if breakdown:
-            breakdown_events += 1
+        published_depth = max(
+            (int(r["placement"]) for r in results if isinstance(r.get("placement"), (int, float))),
+            default=0,
+        )
+
+        # Processar leader_breakdown se publicado
+        bd_sum = 0
+        parsed_bd: list[tuple[str | None, int]] = []
+        if isinstance(breakdown, list) and breakdown:
             for entry in breakdown:
+                if not isinstance(entry, dict):
+                    continue
                 cnt = int(entry.get("count") or 0)
+                if cnt <= 0:
+                    continue
+                code = entry.get("deck_type") or entry.get("leader")
+                code_str = str(code).strip() if code else None
+                parsed_bd.append((code_str, cnt))
+                bd_sum += cnt
+
+        coverage = (bd_sum / players_int) if (players_int and bd_sum > 0) else 0.0
+        if bd_sum > 0:
+            breakdown_events += 1
+            for code_str, cnt in parsed_bd:
                 played_total += cnt
-                code = entry.get("leader")
-                if code:
-                    stats[code]["played"] += cnt
+                if code_str:
+                    stats[code_str]["played"] += cnt
                     if coverage >= 0.9:
-                        stats[code]["conv_den"] += cnt
+                        stats[code_str]["conv_den"] += cnt
                 if coverage >= 0.9:
                     conv_entries += cnt
             if coverage >= 0.9:
                 conv_events += 1
 
+        ev_decks = 0
+        ev_top_cut = 0
+        winner_code = None
+        winner_name = None
+
         for r in results:
-            code = r.get("leader")
+            if not isinstance(r, dict):
+                continue
+            code = str(r.get("deck_type") or "").strip()
             if not code:
                 continue
+            ev_top_cut += 1
             top_cut_total += 1
             s = stats[code]
             s["top_cut"] += 1
+
+            c_info = cards_db.get(code)
             if not s["name"]:
-                c_info = cards_db.get(code) if isinstance(cards_db, dict) else None
-                s["name"] = (c_info.get("name") if isinstance(c_info, dict) else None) or r.get("leaderName") or code
+                s["name"] = (c_info.get("name") if c_info else None) or code
+            if s["color"] == "—":
+                cols = r.get("deck_colors") or (c_info.get("color") if c_info else None)
+                if isinstance(cols, list) and cols:
+                    short_map = {"Red": "R", "Blue": "U", "Green": "G", "Yellow": "Y", "Purple": "P", "Black": "B"}
+                    s["color"] = "".join(short_map.get(str(x), str(x)[:1]) for x in cols)
 
             pl = int(r.get("placement") or 999)
             if pl == 1:
                 s["titles"] += 1
+                winner_code = code
+                winner_name = s["name"]
             if published_depth >= 32 and pl <= 32:
                 s["t32"] += 1
             if published_depth >= 16 and pl <= 16:
@@ -125,28 +230,42 @@ def fetch_source1_meta_optcg(fmt: str = FORMAT_CODE) -> dict[str, Any]:
             if coverage >= 0.9:
                 s["conv_num"] += 1
 
-            deck = r.get("deck") or r.get("decklist") or r.get("cards")
-            if isinstance(deck, dict) and deck:
+            dl_urls = r.get("deck_list_url") or []
+            if isinstance(dl_urls, str):
+                dl_urls = [dl_urls]
+            parsed_deck: dict[str, int] = {}
+            for u in dl_urls:
+                parsed_deck = parse_egman_deck_url(u, code)
+                if parsed_deck:
+                    break
+            if parsed_deck:
+                ev_decks += 1
                 decklists_total += 1
                 s["decklists"] += 1
-                s["card_lists"].append({k: int(v) for k, v in deck.items() if k != code and int(v) > 0})
-            elif isinstance(deck, list) and deck:
-                decklists_total += 1
-                s["decklists"] += 1
-                parsed: dict[str, int] = {}
-                for item in deck:
-                    if isinstance(item, dict):
-                        cid = item.get("id") or item.get("code")
-                        qty = int(item.get("count") or item.get("qty") or 0)
-                        if cid and cid != code and qty > 0:
-                            parsed[cid] = parsed.get(cid, 0) + qty
-                if parsed:
-                    s["card_lists"].append(parsed)
+                s["card_lists"].append(parsed_deck)
+
+        tournaments_out.append({
+            "id": tid,
+            "name": tname,
+            "date": tdate,
+            "format": str(t.get("format") or fmt),
+            "event_type": str(t.get("event_type") or event_type),
+            "players": players_int,
+            "rounds": t.get("rounds"),
+            "top_cut": ev_top_cut,
+            "decklists": ev_decks,
+            "breakdown_entries": bd_sum,
+            "coverage": round(coverage, 3),
+            "winner_code": winner_code,
+            "winner_name": winner_name,
+            "url": f"{EGMAN_BASE}/optcg/tournaments?format={fmt}&t={tid}" if tid else EGMAN_TOURNAMENTS_URL,
+            "source_url": t.get("source"),
+        })
 
     if top_cut_total < 8:
-        raise RuntimeError(f"Amostra insuficiente na Fonte 1: top_cut_total={top_cut_total}")
+        raise RuntimeError(f"Amostra insuficiente no Egman Events: top_cut_total={top_cut_total}")
 
-    # Calcular frequências de cartas para o Top 8
+    # Frequências exatas de cartas para o Top 8
     top8_codes = sorted(stats.keys(), key=lambda c: -stats[c]["top_cut"])[:8]
     cards_by_leader: dict[str, list[dict[str, Any]]] = {}
 
@@ -174,8 +293,8 @@ def fetch_source1_meta_optcg(fmt: str = FORMAT_CODE) -> dict[str, Any]:
                 cat = "tech"
             else:
                 cat = "flex"
-            c_info = cards_db.get(cid) if isinstance(cards_db, dict) else None
-            cname = (c_info.get("name") if isinstance(c_info, dict) else None) or cid
+            c_info = cards_db.get(cid)
+            cname = (c_info.get("name") if c_info else None) or cid
             entries.append({
                 "code": cid,
                 "name": cname,
@@ -192,7 +311,7 @@ def fetch_source1_meta_optcg(fmt: str = FORMAT_CODE) -> dict[str, Any]:
         cards_by_leader[code] = entries[:25]
 
     return {
-        "events_count": len(large_events),
+        "events_count": len(tournaments_out),
         "date_range": date_range,
         "top_cut_total": top_cut_total,
         "decklists_total": decklists_total,
@@ -203,6 +322,7 @@ def fetch_source1_meta_optcg(fmt: str = FORMAT_CODE) -> dict[str, Any]:
         "stats": stats,
         "top8_codes": top8_codes,
         "cards_by_leader": cards_by_leader,
+        "tournaments": tournaments_out,
     }
 
 
@@ -228,7 +348,6 @@ def fetch_source2_playwright() -> dict[str, Any]:
             storage_file = str(tmp_storage)
 
     captured_stats: dict[str, Any] | None = None
-
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
@@ -240,8 +359,7 @@ def fetch_source2_playwright() -> dict[str, Any]:
 
             def on_response(resp: Any) -> None:
                 nonlocal captured_stats
-                url = resp.url
-                if "Stats_lw.json" in url and resp.status == 200:
+                if "Stats_lw.json" in resp.url and resp.status == 200:
                     try:
                         captured_stats = resp.json()
                     except Exception:
@@ -256,7 +374,6 @@ def fetch_source2_playwright() -> dict[str, Any]:
                     "Configure o secret TCGMATCHMAKING_STORAGE_STATE com uma sessão CrewMate/Yonko válida."
                 )
 
-            # Aguarda brevemente caso o fetch JSON conclua após networkidle
             if captured_stats is None:
                 page.wait_for_timeout(3000)
 
@@ -267,24 +384,18 @@ def fetch_source2_playwright() -> dict[str, Any]:
 
     if not captured_stats:
         raise RuntimeError(
-            "Não foi possível capturar Stats_lw.json automaticamente via Playwright. "
-            "Verifique se o formato da resposta do site mudou ou se a sessão expirou."
+            "Não foi possível capturar Stats_lw.json via Playwright. "
+            "Verifique se o endpoint/schema mudou ou se a sessão expirou."
         )
 
     return normalize_s2_payload(captured_stats)
 
 
 def normalize_s2_payload(raw_stats: dict[str, Any]) -> dict[str, Any]:
-    """
-    Converte a estrutura retornada por Stats_lw.json para o formato normalizado
-    do dashboard. Adapte caso o schema upstream altere nomes de chave.
-    """
-    if "matrix" in raw_stats and "matrix_codes" in raw_stats:
-        return raw_stats
-
+    """Converte Stats_lw.json para o schema normalizado do dashboard."""
     leaders_dict = raw_stats.get("leaders") or raw_stats.get("data") or {}
     if not isinstance(leaders_dict, dict) or len(leaders_dict) < 10:
-        raise RuntimeError("Schema inesperado em Stats_lw.json — abortando para não corromper dados.")
+        raise RuntimeError("Schema inesperado em Stats_lw.json — abortando sem sobrescrever data/meta_data.json.")
 
     codes = list(leaders_dict.keys())[:20]
     wr_map: dict[str, dict[str, float]] = {}
@@ -325,42 +436,25 @@ def normalize_s2_payload(raw_stats: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def rebuild_dataset(s1: dict[str, Any], s2: dict[str, Any], existing: dict[str, Any] | None) -> dict[str, Any]:
-    """Recalcula EV Ponderado, KPIs e unifica Fonte 1 + Fonte 2."""
+def rebuild_dataset(s1: dict[str, Any], s2: dict[str, Any]) -> dict[str, Any]:
+    """Cruza Egman Events × TCG Matchmaking e recalcula EV Ponderado e KPIs."""
     dt = now_brt()
     s1_stats = s1["stats"]
     top_cut_total = s1["top_cut_total"]
-    played_total = max(s1["played_entries_total"], 1)
+    played_total = s1["played_entries_total"]
     top8 = s1["top8_codes"]
 
     codes_s2 = s2["matrix_codes"]
     wr_map = s2["matrix"]["win_rate"]
     n_map = s2["matrix"]["games"]
     sp_map = s2["matrix"]["split_1st_2nd"]
-
-    # Se vier preservado do meta_data.json existente, reaproveita overall por líder
-    overall_s2 = s2.get("overall")
-    if overall_s2 is None and existing:
-        overall_s2 = {
-            l["code"]: {
-                "wr": l.get("s2_overall_wr"),
-                "first_wr": l.get("s2_first_wr"),
-                "second_wr": l.get("s2_second_wr"),
-                "sidebar_games": l.get("s2_sidebar_games"),
-                "meta_share_pct": l.get("s2_meta_share_pct"),
-            }
-            for l in existing.get("leaders", [])
-            if l.get("in_s2")
-        }
-    overall_s2 = overall_s2 or {}
-    existing_names = {l["code"]: l["name"] for l in (existing or {}).get("leaders", [])}
-    existing_colors = {l["code"]: l.get("color", "—") for l in (existing or {}).get("leaders", [])}
+    overall_s2 = s2.get("overall") or {}
 
     matched_tc = [c for c in codes_s2 if s1_stats.get(c, {}).get("top_cut", 0) > 0]
     sum_matched_tc = sum(s1_stats[c]["top_cut"] for c in matched_tc) or 1
     sum_top8_tc = sum(s1_stats[c]["top_cut"] for c in top8 if c in codes_s2) or 1
     matched_pl = [c for c in codes_s2 if s1_stats.get(c, {}).get("played", 0) > 0]
-    sum_matched_pl = sum(s1_stats[c]["played"] for c in matched_pl) or 1
+    sum_matched_pl = sum(s1_stats[c]["played"] for c in matched_pl)
 
     all_codes = list(codes_s2)
     for c, st in sorted(s1_stats.items(), key=lambda kv: -kv[1]["top_cut"]):
@@ -374,31 +468,51 @@ def rebuild_dataset(s1: dict[str, Any], s2: dict[str, Any], existing: dict[str, 
         st = s1_stats.get(c, {})
         ov = overall_s2.get(c, {})
         tc = int(st.get("top_cut", 0))
+        dl = int(st.get("decklists", 0))
         pl = int(st.get("played", 0))
         conv_den = int(st.get("conv_den", 0))
         conv_num = int(st.get("conv_num", 0))
-        name = st.get("name") or existing_names.get(c) or c
+        name = st.get("name") or c
 
         ev16 = ev16_raw = ev16_nm = ev8 = ev_pl = grid_games = None
         if in_s2:
-            ev16 = round(sum((s1_stats[o]["top_cut"] / sum_matched_tc) * wr_map[c][o] for o in matched_tc if o in wr_map[c]), 2)
-            ev16_raw = round(sum((s1_stats[o]["top_cut"] / top_cut_total) * wr_map[c][o] for o in matched_tc if o in wr_map[c]), 2)
+            ev16 = round(
+                sum((s1_stats[o]["top_cut"] / sum_matched_tc) * wr_map[c][o] for o in matched_tc if o in wr_map[c]),
+                2,
+            )
+            ev16_raw = round(
+                sum((s1_stats[o]["top_cut"] / top_cut_total) * wr_map[c][o] for o in matched_tc if o in wr_map[c]),
+                2,
+            )
             nm_den = max(sum_matched_tc - tc, 1)
-            ev16_nm = round(sum((s1_stats[o]["top_cut"] / nm_den) * wr_map[c][o] for o in matched_tc if o != c and o in wr_map[c]), 2)
-            ev8 = round(sum((s1_stats[o]["top_cut"] / sum_top8_tc) * wr_map[c][o] for o in top8 if o in codes_s2 and o in wr_map[c]), 2)
-            ev_pl = round(sum((s1_stats[o]["played"] / sum_matched_pl) * wr_map[c][o] for o in matched_pl if o in wr_map[c]), 2)
+            ev16_nm = round(
+                sum((s1_stats[o]["top_cut"] / nm_den) * wr_map[c][o] for o in matched_tc if o != c and o in wr_map[c]),
+                2,
+            )
+            ev8 = round(
+                sum((s1_stats[o]["top_cut"] / sum_top8_tc) * wr_map[c][o] for o in top8 if o in codes_s2 and o in wr_map[c]),
+                2,
+            )
+            ev_pl = (
+                round(
+                    sum((s1_stats[o]["played"] / sum_matched_pl) * wr_map[c][o] for o in matched_pl if o in wr_map[c]),
+                    2,
+                )
+                if sum_matched_pl > 0
+                else None
+            )
             grid_games = sum(n_map[c].values())
 
         leaders_out.append({
             "code": c,
             "name": name,
-            "color": existing_colors.get(c, "—"),
+            "color": st.get("color", "—"),
             "in_s1": in_s1,
             "in_s2": in_s2,
             "in_top8": c in top8,
-            "low_sample_tournament": 0 < tc < 3,
+            "low_sample_tournament": (0 < tc < 3) or (0 < dl < 3),
             "top_cut": tc,
-            "decklists": int(st.get("decklists", 0)),
+            "decklists": dl,
             "titles": int(st.get("titles", 0)),
             "t32": int(st.get("t32", 0)),
             "t16": int(st.get("t16", 0)),
@@ -406,7 +520,7 @@ def rebuild_dataset(s1: dict[str, Any], s2: dict[str, Any], existing: dict[str, 
             "t4": int(st.get("t4", 0)),
             "played": pl,
             "meta_share_pct": round((tc / top_cut_total) * 100, 2),
-            "played_share_pct": round((pl / played_total) * 100, 2),
+            "played_share_pct": round((pl / played_total) * 100, 2) if played_total > 0 else 0.0,
             "conv_num": conv_num,
             "conv_den": conv_den,
             "conv_pct": round((conv_num / conv_den) * 100, 2) if conv_den > 0 else None,
@@ -424,7 +538,7 @@ def rebuild_dataset(s1: dict[str, Any], s2: dict[str, Any], existing: dict[str, 
             "cards": s1["cards_by_leader"].get(c, []),
         })
 
-    # Recalcular KPIs
+    # KPIs dinâmicos
     s2_leaders = [l for l in leaders_out if l["in_s2"] and l["ev_16"] is not None]
     best_ev = max(s2_leaders, key=lambda l: l["ev_16"])
     best_ev_t8 = max([l for l in s2_leaders if l["in_top8"]], key=lambda l: l["ev_top8"] or 0)
@@ -460,14 +574,15 @@ def rebuild_dataset(s1: dict[str, Any], s2: dict[str, Any], existing: dict[str, 
         "format": FORMAT_CODE,
         "sources": {
             "tournaments": {
-                "name": "Meta OPTCG (Egman Deck Builder)",
-                "url": f"{META_OPTCG_BASE}/#/{FORMAT_CODE}/torneios?tipo=Large+Official+Event",
-                "event_type": "Large Official Event",
+                "name": "Egman Events",
+                "url": EGMAN_TOURNAMENTS_URL,
+                "api_url": EGMAN_API_TOURNAMENTS,
+                "event_type": EVENT_TYPE_FILTER,
                 "events_count": s1["events_count"],
                 "date_range": s1["date_range"],
                 "top_cut_total": top_cut_total,
                 "decklists_total": s1["decklists_total"],
-                "played_entries_total": s1["played_entries_total"],
+                "played_entries_total": played_total,
                 "breakdown_events_count": s1["breakdown_events_count"],
                 "conv_events_count": s1["conv_events_count"],
                 "conv_entries_total": s1["conv_entries_total"],
@@ -520,6 +635,7 @@ def rebuild_dataset(s1: dict[str, Any], s2: dict[str, Any], existing: dict[str, 
                 "s2_overall_wr": risk_pick["s2_overall_wr"],
             },
         },
+        "tournaments": s1["tournaments"],
         "matrix_codes": codes_s2,
         "matrix": {"win_rate": wr_map, "games": n_map, "split_1st_2nd": sp_map},
         "leaders": leaders_out,
@@ -539,41 +655,36 @@ def atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--preserve-s2-on-auth", action="store_true", help="Se /matchups exigir login, preserva a matriz existente e atualiza apenas Fonte 1 + EV.")
-    args = parser.parse_args()
+    # Coleta 1: Egman Events
+    print(f"[1/3] Coletando Fonte 1 (Egman Events · {FORMAT_CODE} · {EVENT_TYPE_FILTER})...")
+    try:
+        s1 = fetch_source1_egman(FORMAT_CODE, EVENT_TYPE_FILTER)
+        print(
+            f"      OK: {s1['events_count']} torneios, {s1['top_cut_total']} Top Cuts, "
+            f"{s1['decklists_total']} decklists."
+        )
+    except Exception as exc:
+        print(f"      ERRO na Fonte 1 (Egman Events): {exc}", file=sys.stderr)
+        print("      data/meta_data.json NÃO foi modificado.", file=sys.stderr)
+        return 1
 
-    existing: dict[str, Any] | None = None
-    if DATA_PATH.exists():
-        existing = json.loads(DATA_PATH.read_text(encoding="utf-8"))
-
-    print(f"[1/3] Coletando Fonte 1 (Meta OPTCG {FORMAT_CODE} - Large Official Events)...")
-    s1 = fetch_source1_meta_optcg(FORMAT_CODE)
-    print(f"      OK: {s1['events_count']} eventos, {s1['top_cut_total']} Top Cuts, {s1['decklists_total']} listas.")
-
+    # Coleta 2: TCG Matchmaking
     print("[2/3] Coletando Fonte 2 (TCG Matchmaking /matchups via Playwright)...")
     try:
         s2 = fetch_source2_playwright()
         print(f"      OK: matriz {len(s2['matrix_codes'])}x{len(s2['matrix_codes'])} atualizada.")
-    except (PermissionError, RuntimeError) as exc:
-        if args.preserve_s2_on_auth and existing and existing.get("matrix_codes"):
-            print(f"      AVISO: {exc}")
-            print("      Preservando matriz da Fonte 2 existente e recalculando EV com a Fonte 1 nova.")
-            s2 = {
-                "matrix_codes": existing["matrix_codes"],
-                "matrix": existing["matrix"],
-                "dataset": existing["sources"]["matchups"]["dataset"],
-                "updated_on_unix": existing["sources"]["matchups"].get("updated_on_unix"),
-            }
-        else:
-            print(f"      ERRO: {exc}", file=sys.stderr)
-            print("      data/meta_data.json NÃO foi modificado.", file=sys.stderr)
-            return 1
+    except Exception as exc:
+        print(f"      ERRO na Fonte 2 (TCG Matchmaking): {exc}", file=sys.stderr)
+        print("      Regra de segurança: sobrescrita cancelada pois AMBAS as fontes precisam ter sucesso.", file=sys.stderr)
+        print("      data/meta_data.json NÃO foi modificado.", file=sys.stderr)
+        return 1
 
-    print("[3/3] Recalculando EV Ponderado, KPIs e salvando atomicamente...")
-    payload = rebuild_dataset(s1, s2, existing)
-    if len(payload["leaders"]) < 10 or len(payload["matrix_codes"]) < 10:
-        raise RuntimeError("Validação final falhou — abortando gravação.")
+    # Cruzamento e gravação atômica
+    print("[3/3] Recalculando EV Ponderado, KPIs e gravando data/meta_data.json...")
+    payload = rebuild_dataset(s1, s2)
+    if len(payload["leaders"]) < 10 or len(payload["matrix_codes"]) < 10 or not payload["tournaments"]:
+        print("      ERRO: validação final falhou. data/meta_data.json NÃO foi modificado.", file=sys.stderr)
+        return 1
 
     atomic_write_json(DATA_PATH, payload)
     print(f"      Sucesso! data/meta_data.json atualizado ({payload['last_updated_brt']}).")

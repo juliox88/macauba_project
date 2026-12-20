@@ -143,13 +143,19 @@
       document.getElementById("footer-updated").textContent =
         `Última sincronização: ${updatedText} (BRT) · Dados: data/meta_data.json`;
       document.getElementById("sources-subtitle").textContent =
-        `${data.sources.tournaments.events_count} ${data.sources.tournaments.event_type}s (${data.sources.tournaments.date_range}) × ${data.sources.matchups.dataset}`;
+        `Egman Events · ${data.sources.tournaments.events_count} ${data.sources.tournaments.event_type}s (${data.sources.tournaments.date_range}) × TCG Matchmaking (${data.sources.matchups.dataset})`;
+
+      const egmanLink = document.getElementById("egman-all-link");
+      if (egmanLink && data.sources.tournaments.url) {
+        egmanLink.href = data.sources.tournaments.url;
+      }
 
       resetSimShares("official");
       renderKPIs();
       renderScopeSummary();
       renderScatter();
       renderEVTable();
+      renderTournamentsTable();
       renderHeatmap();
       renderExplorerList();
       renderExplorerDetail();
@@ -178,7 +184,7 @@
       },
       {
         color: "#38bdf8",
-        label: "Maior Meta Share (Fonte 1)",
+        label: "Maior Meta Share (Egman Events)",
         value: fmtPct(k.highest_share.share_pct, 2),
         leader: `${k.highest_share.name} (${k.highest_share.code})`,
         meta: `${k.highest_share.top_cut} Top Cuts · WR S2: ${fmtPct(k.highest_share.s2_overall_wr, 1)} · EV 16: ${fmtPct(k.highest_share.ev_16, 2)}`,
@@ -229,21 +235,46 @@
         : "";
     document.getElementById("scope-summary").innerHTML = `
       <div class="scope-box">
-        <h3>Fonte 1 · Meta OPTCG</h3>
-        <p><strong>${s1.events_count}</strong> eventos <code>${esc(s1.event_type)}</code> (${esc(s1.date_range)}). <strong>${s1.top_cut_total}</strong> vagas de Top Cut · <strong>${s1.decklists_total}</strong> listas publicadas · <strong>${fmtNum(s1.played_entries_total)}</strong> participações em <strong>${s1.breakdown_events_count}</strong> eventos com breakdown.</p>
+        <h3>Fonte 1 · <a href="${esc(s1.url || "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18")}" target="_blank" rel="noopener">Egman Events ↗</a></h3>
+        <p><strong>${s1.events_count}</strong> eventos <code>${esc(s1.event_type)}</code> (${esc(s1.date_range)}). <strong>${s1.top_cut_total}</strong> vagas de Top Cut · <strong>${s1.decklists_total}</strong> decklists · <strong>${fmtNum(s1.played_entries_total)}</strong> participações em <strong>${s1.breakdown_events_count}</strong> evento(s) com breakdown.</p>
       </div>
       <div class="scope-box">
-        <h3>Fonte 2 · TCG Matchmaking</h3>
+        <h3>Fonte 2 · <a href="${esc(s2.url || "https://stats.tcgmatchmaking.com/matchups")}" target="_blank" rel="noopener">TCG Matchmaking ↗</a></h3>
         <p>Dataset <code>${esc(s2.dataset)}</code> (<code>${s2.tracked_leaders}×${s2.tracked_leaders}</code> líderes). Menor amostra na grade: <strong>n = ${s2.min_cell_games}</strong>. ${esc(s2.notes)}</p>
       </div>
       <div class="scope-box">
         <h3>Cobertura do Cruzamento</h3>
-        <p><strong>${s1.matched_top_cut_total}/${s1.top_cut_total}</strong> vagas de Top Cut (<strong>${fmtPct(s1.matched_top_cut_pct, 2)}</strong>) têm EV calculado. Ausentes da Fonte 2: ${s1.missing_from_s2.map(esc).join("; ")}.</p>
+        <p><strong>${s1.matched_top_cut_total}/${s1.top_cut_total}</strong> vagas de Top Cut (<strong>${fmtPct(s1.matched_top_cut_pct, 2)}</strong>) têm EV calculado. Ausentes da Fonte 2: ${s1.missing_from_s2.map(esc).join("; ") || "nenhum"}.</p>
       </div>
       <div class="scope-box">
         <h3>Leitura Rápida</h3>
         <p><strong>${esc(k.best_ev_overall.code)} (${esc(k.best_ev_overall.name)})</strong> lidera o EV 16 (${fmtPct(k.best_ev_overall.ev_16, 2)}) com <strong>${k.best_ev_overall.top_cut} TCs</strong>${teachVsTop2}. No Top 8, <strong>${esc(k.best_ev_top8.code)} (${esc(k.best_ev_top8.name)})</strong> lidera EV Top 8 (${fmtPct(k.best_ev_top8.ev_top8, 2)}) e EV por Participações (${fmtPct(k.best_ev_top8.ev_played, 2)}).</p>
       </div>`;
+  }
+
+  function renderTournamentsTable() {
+    const tbody = document.getElementById("tournaments-table-body");
+    if (!tbody) return;
+    const list = state.data.tournaments || [];
+    if (!list.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="val-nd">Lista detalhada de torneios não disponível neste snapshot.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = list
+      .map((t) => {
+        const players = t.players ? fmtNum(t.players) : `<span class="val-nd">N/D</span>`;
+        const link = t.url || state.data.sources.tournaments.url;
+        return `
+          <tr style="cursor:default">
+            <td style="color:var(--muted);font-variant-numeric:tabular-nums">${esc(t.date || "N/D")}</td>
+            <td><a href="${esc(link)}" target="_blank" rel="noopener"><strong>${esc(t.name)}</strong> ↗</a></td>
+            <td><span class="tag tag-muted">${esc(t.event_type || "Large Official Event")}</span></td>
+            <td class="num">${players}</td>
+            <td class="num">${t.top_cut ?? "N/D"}</td>
+            <td class="num">${t.decklists ?? "N/D"}${t.top_cut ? `/${t.top_cut}` : ""}</td>
+          </tr>`;
+      })
+      .join("");
   }
 
   function renderScatter() {
@@ -278,10 +309,19 @@
       grid += `<text x="${xx}" y="${H - m.bottom + 18}" text-anchor="middle" font-size="11" fill="#94a3b8">${s}%</text>`;
     }
 
-    const labelCodes = new Set([
-      "OP09-042", "OP17-039", "OP18-021", "ST10-002", "OP15-058",
-      "OP18-060", "OP14-001", "OP09-081", "OP18-079", "EB05-010", "OP13-001"
-    ]);
+    const labelOffsets = {
+      "ST10-002": { dx: 0, dy: -12, anchor: "start" },
+      "OP18-021": { dx: 2, dy: 13, anchor: "start" },
+      "OP17-039": { dx: 4, dy: -2, anchor: "start" },
+      "OP09-042": { dx: -4, dy: 4, anchor: "end" },
+      "OP15-058": { dx: 4, dy: 4, anchor: "start" },
+      "OP14-001": { dx: 4, dy: -5, anchor: "start" },
+      "OP13-001": { dx: 4, dy: 12, anchor: "start" },
+      "EB05-010": { dx: 4, dy: 10, anchor: "start" },
+      "OP18-079": { dx: 4, dy: 4, anchor: "start" },
+      "OP18-060": { dx: 4, dy: 4, anchor: "start" },
+      "OP09-081": { dx: 4, dy: 3, anchor: "start" },
+    };
 
     const circles = pts
       .sort((a, b) => b.top_cut - a.top_cut)
@@ -293,8 +333,9 @@
         const color = ev >= 52 ? "#22c55e" : ev >= 48 ? "#eab308" : "#ef4444";
         const stroke = p.low_sample_tournament ? "#fde047" : "#0b1120";
         const dash = p.low_sample_tournament ? 'stroke-dasharray="3 2"' : "";
-        const label = labelCodes.has(p.code)
-          ? `<text x="${cx + (p.meta_share_pct > 20 ? -r - 4 : r + 4)}" y="${cy + 3.5}" text-anchor="${p.meta_share_pct > 20 ? "end" : "start"}" font-size="10.5" font-weight="600" fill="#e2e8f0" style="pointer-events:none">${esc(p.name === p.code ? p.code : `${p.name.split(".")[0]} (${p.code})`)}</text>`
+        const off = labelOffsets[p.code];
+        const label = off
+          ? `<text x="${cx + (off.anchor === "end" ? -r + off.dx : r + off.dx)}" y="${cy + off.dy}" text-anchor="${off.anchor}" font-size="10.5" font-weight="600" fill="#e2e8f0" style="pointer-events:none">${esc(p.name === p.code ? p.code : `${p.name.split(".")[0]} (${p.code})`)}</text>`
           : "";
         return `
           <g class="scatter-pt" data-code="${esc(p.code)}" style="cursor:pointer">
@@ -694,7 +735,7 @@
             <span><i class="seg-1"></i>1x</span>
           </div>
           <div class="mu-note-box">
-            <strong>Rigor amostral:</strong> A Fonte 1 publica apenas as listas finais agregadas sem log de partidas individuais por decklist. Logo, os matchups ao lado das techs indicam <em>coincidência estatística</em> com as maiores perdas ponderadas do líder no meta — não ganho causal comprovado por carta.
+            <strong>Rigor amostral:</strong> A Fonte 1 (Egman Events) publica as listas finais agregadas sem log de partidas individuais por decklist. Logo, os matchups ao lado das techs indicam <em>coincidência estatística</em> com as maiores perdas ponderadas do líder no meta — não ganho causal comprovado por carta.
           </div>
           <div class="cards-section-grid">
             <div>

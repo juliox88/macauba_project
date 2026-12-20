@@ -15,7 +15,7 @@
         <div class="brand-mark" aria-hidden="true">OP</div>
         <div>
           <h1 class="brand-title">OPTCG Meta Analytics <span class="badge-format" id="format-badge">OP18</span></h1>
-          <p class="brand-sub" id="sources-subtitle">Large Official Events × LW - Standard</p>
+          <p class="brand-sub" id="sources-subtitle">Egman Events (Large Official Events) × TCG Matchmaking</p>
         </div>
       </div>
 
@@ -92,7 +92,7 @@
         <div class="card-header">
           <div>
             <h2>Ranking de EV Ponderado</h2>
-            <p class="card-desc">Clique nos cabeçalhos para ordenar · Fórmula: <code>EV(A) = Σ (MetaShare_Oponente × WR_A_vs_Oponente)</code></p>
+            <p class="card-desc">Clique nos cabeçalhos para ordenar · Fórmula: <code>EV(A) = Σ (MetaShare_Egman × WR_TCGMatchmaking)</code></p>
           </div>
           <div class="controls-row">
             <input type="search" id="overview-search" class="input" placeholder="Buscar líder ou código…" />
@@ -118,6 +118,31 @@
               </tr>
             </thead>
             <tbody id="ev-table-body"></tbody>
+          </table>
+        </div>
+      </article>
+      <!-- Torneios Analisados (Egman Events) -->
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2>Torneios Analisados (Egman Events)</h2>
+            <p class="card-desc">Eventos oficiais considerados no recorte OP18 · Clique no nome para abrir as listas originais no Egman Events.</p>
+          </div>
+          <a class="btn btn-primary" id="egman-all-link" href="https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18" target="_blank" rel="noopener">Abrir todos no Egman Events ↗</a>
+        </div>
+        <div class="table-scroll" style="max-height: 360px;">
+          <table class="data-table" id="tournaments-table">
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Torneio</th>
+                <th>Tipo</th>
+                <th class="num">Jogadores</th>
+                <th class="num">Top Cut</th>
+                <th class="num">Decklists</th>
+              </tr>
+            </thead>
+            <tbody id="tournaments-table-body"></tbody>
           </table>
         </div>
       </article>
@@ -253,7 +278,7 @@
 
   <footer class="footer">
     <div class="footer-inner">
-      <p>Dados exclusivamente estatísticos de <a href="https://carloshximenes.github.io/meta-optcg/#/OP18/torneios?tipo=Large+Official+Event" target="_blank" rel="noopener">Meta OPTCG</a> e <a href="https://stats.tcgmatchmaking.com/matchups" target="_blank" rel="noopener">TCG Matchmaking</a>. Nenhum valor ausente é estimado.</p>
+      <p>Dados exclusivamente estatísticos de <a href="https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18" target="_blank" rel="noopener">Egman Events</a> e <a href="https://stats.tcgmatchmaking.com/matchups" target="_blank" rel="noopener">TCG Matchmaking</a>. Nenhum valor ausente é estimado.</p>
       <p id="footer-updated"></p>
     </div>
   </footer>
@@ -272,8 +297,8 @@
         <div class="help-item">
           <h3>EV Ponderado (Win Rate Esperado)</h3>
           <p>Estima a taxa de vitória esperada de um líder contra a distribuição real do metagame:</p>
-          <code>EV(A) = Σ (MetaShare_Oponente × WinRate_A_vs_Oponente)</code>
-          <p>Na base <strong>EV 16</strong>, usamos os 16 líderes presentes em ambas as fontes (<code>335/344 = 97,38%</code> do Top Cut da OP18, renormalizados a 100%). Também exibimos <strong>EV Top 8</strong> (<code>85,17%</code>) e <strong>EV Participações</strong> (4 eventos com breakdown completo/parcial).</p>
+          <code>EV(A) = Σ (MetaShare_Oponente_Egman × WR_A_vs_Oponente_TCGM)</code>
+          <p>Na base <strong>EV 16</strong>, usamos os 16 líderes presentes em ambas as fontes (renormalizados a 100%). Também exibimos <strong>EV Top 8</strong> e <strong>EV Participações</strong> (quando há breakdown completo/parcial publicado no Egman Events).</p>
         </div>
         <div class="help-item">
           <h3>Amostra (<code>n</code>) e rigor estatístico</h3>
@@ -287,7 +312,7 @@
           <h3>Core Obrigatório vs. Techs</h3>
           <ul>
             <li><strong>Core Obrigatório:</strong> cartas usadas em <code>3x</code> ou <code>4x</code> em <code>&gt; 75%</code> das listas do líder nos Large Official Events.</li>
-            <li><strong>Techs / Variações:</strong> cartas em <code>25% – 60%</code> das listas ou com forte uso pontual (<code>1x – 2x</code> em <code>≥ 25%</code>). Como a Fonte 1 não publica logs partida a partida por lista, a associação com matchups é apenas coincidência distribucional.</li>
+            <li><strong>Techs / Variações:</strong> cartas em <code>25% – 60%</code> das listas ou com forte uso pontual (<code>1x – 2x</code> em <code>≥ 25%</code>). Como o Egman Events não publica logs partida a partida por lista, a associação com matchups é apenas coincidência distribucional.</li>
           </ul>
         </div>
       </div>

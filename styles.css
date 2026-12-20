@@ -878,12 +878,15 @@ details.flex-collapse summary {
 .footer p { margin: 0; }
 
 /* RESPONSIVE */
+@media (max-width: 1260px) {
+  .sim-layout { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 1120px) {
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .overview-grid { grid-template-columns: 1fr; }
   .explorer-layout { grid-template-columns: 1fr; }
   .explorer-sidebar { position: static; max-height: 280px; }
-  .sim-layout { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 720px) {

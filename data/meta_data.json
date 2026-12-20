@@ -4,8 +4,8 @@
     "format":  "OP18",
     "sources":  {
                     "tournaments":  {
-                                        "name":  "Meta OPTCG (Egman Deck Builder)",
-                                        "url":  "https://carloshximenes.github.io/meta-optcg/#/OP18/torneios?tipo=Large+Official+Event",
+                                        "name":  "Egman Events",
+                                        "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18",
                                         "event_type":  "Large Official Event",
                                         "events_count":  23,
                                         "date_range":  "2026-11-27 a 2026-12-18",
@@ -21,7 +21,8 @@
                                                                 "OP05-098 (Enel, 6 TCs / 1,74%)",
                                                                 "OP17-099 (Charlotte Linlin, 2 TCs / 0,58%)",
                                                                 "OP14-041 (Boa Hancock, 1 TC / 0,29%)"
-                                                            ]
+                                                            ],
+                                        "api_url":  "https://deckbuilder.egmanevents.com/api/tournaments/optcg"
                                     },
                     "matchups":  {
                                      "name":  "TCG Matchmaking",
@@ -4778,5 +4779,260 @@
 
                                   }
                     }
-                ]
+                ],
+    "tournaments":  [
+                        {
+                            "id":  "a4ed7ae1-f8a1-4d46-8f49-5306dadc1f32",
+                            "name":  "BANDAI CARD GAMES Fest 26-27 in Taiwan Championship2026 -1on1",
+                            "date":  "2026-12-18",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  null,
+                            "top_cut":  8,
+                            "decklists":  8,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=a4ed7ae1-f8a1-4d46-8f49-5306dadc1f32"
+                        },
+                        {
+                            "id":  "414793d8-aa57-412d-9510-eb204e829926",
+                            "name":  "Championship 26-27 Season 2 Regional Finals [MY]",
+                            "date":  "2026-12-18",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  null,
+                            "top_cut":  8,
+                            "decklists":  8,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=414793d8-aa57-412d-9510-eb204e829926"
+                        },
+                        {
+                            "id":  "4d8b5dca-8a09-4dde-baba-27fffabc2681",
+                            "name":  "Versus Games\u0027 Kissimmee Regionals",
+                            "date":  "2026-12-13",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  1024,
+                            "top_cut":  32,
+                            "decklists":  32,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=4d8b5dca-8a09-4dde-baba-27fffabc2681"
+                        },
+                        {
+                            "id":  "e387f29b-6dba-412c-881f-21a0302ee7ed",
+                            "name":  "Bandai Card Games Fest 26-27 Kuala Lumpur Championship 2026 -1on1",
+                            "date":  "2026-12-12",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  null,
+                            "top_cut":  8,
+                            "decklists":  8,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=e387f29b-6dba-412c-881f-21a0302ee7ed"
+                        },
+                        {
+                            "id":  "70efd9c8-ef7a-427e-a6d7-a259d3f37604",
+                            "name":  "チャンピオンシップ26-27 Season 2 エリア大会 広島会場",
+                            "date":  "2026-12-12",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  null,
+                            "top_cut":  8,
+                            "decklists":  8,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=70efd9c8-ef7a-427e-a6d7-a259d3f37604"
+                        },
+                        {
+                            "id":  "6400437e-a20b-402e-b583-552ba5cfbdfa",
+                            "name":  "【December】Championship 26-27 Regionals Season 2 [NA] Carta Magica - Montreal Regionals",
+                            "date":  "2026-12-11",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  954,
+                            "top_cut":  32,
+                            "decklists":  32,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=6400437e-a20b-402e-b583-552ba5cfbdfa"
+                        },
+                        {
+                            "id":  "dd3de90c-abf7-40f7-b895-a4a1e2053860",
+                            "name":  "Bandai Card Games Fest 26-27 Kuala Lumpur Flagship Battle EX",
+                            "date":  "2026-12-11",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  null,
+                            "top_cut":  8,
+                            "decklists":  8,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=dd3de90c-abf7-40f7-b895-a4a1e2053860"
+                        },
+                        {
+                            "id":  "ae4dfe7d-6d55-4df4-8f54-b6b7f1c8d603",
+                            "name":  "Olli-Baba\u0027s Utrecht Regionals",
+                            "date":  "2026-12-06",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  1024,
+                            "top_cut":  32,
+                            "decklists":  32,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=ae4dfe7d-6d55-4df4-8f54-b6b7f1c8d603"
+                        },
+                        {
+                            "id":  "efc7eb2b-cbf3-483e-977f-1549d96e973d",
+                            "name":  "Olli-Baba\u0027s Utrecht Treasure Cup",
+                            "date":  "2026-12-06",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  768,
+                            "top_cut":  32,
+                            "decklists":  32,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=efc7eb2b-cbf3-483e-977f-1549d96e973d"
+                        },
+                        {
+                            "id":  "606a0ce9-64d5-4cb9-971d-5a91ad90e81e",
+                            "name":  "Top Cut Event\u0027s Peoria Regionals",
+                            "date":  "2026-12-06",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  768,
+                            "top_cut":  32,
+                            "decklists":  32,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=606a0ce9-64d5-4cb9-971d-5a91ad90e81e"
+                        },
+                        {
+                            "id":  "f549f869-e067-47e7-8c5e-71e43e25971b",
+                            "name":  "Top Cut Event\u0027s Peoria Treasure Cup",
+                            "date":  "2026-12-06",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  326,
+                            "top_cut":  16,
+                            "decklists":  16,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=f549f869-e067-47e7-8c5e-71e43e25971b"
+                        },
+                        {
+                            "id":  "127358c2-eb45-4f57-96ef-6dfa6caa0679",
+                            "name":  "BANDAI CARD GAMES Fest 26-27 in Singapore Championship2026 -1on1",
+                            "date":  "2026-12-05",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  null,
+                            "top_cut":  8,
+                            "decklists":  8,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=127358c2-eb45-4f57-96ef-6dfa6caa0679"
+                        },
+                        {
+                            "id":  "9ad240e6-ca81-4b16-9371-7c0a28d33415",
+                            "name":  "チャンピオンシップ26-27 Season 2 エリア大会 東京会場 Day2",
+                            "date":  "2026-12-05",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  null,
+                            "top_cut":  8,
+                            "decklists":  8,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=9ad240e6-ca81-4b16-9371-7c0a28d33415"
+                        },
+                        {
+                            "id":  "0bf6ffd2-1225-4ff9-a98d-bbeba9b17351",
+                            "name":  "Flagship Battle EX in BANDAI CARD GAMES Fest 26-27 in Singapore",
+                            "date":  "2026-12-04",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  null,
+                            "top_cut":  8,
+                            "decklists":  8,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=0bf6ffd2-1225-4ff9-a98d-bbeba9b17351"
+                        },
+                        {
+                            "id":  "3ebdd0bb-bf7c-450f-a852-3289fbc10d30",
+                            "name":  "チャンピオンシップ26-27 Season 2 エリア大会 東京会場 Day1",
+                            "date":  "2026-12-04",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  null,
+                            "top_cut":  8,
+                            "decklists":  8,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=3ebdd0bb-bf7c-450f-a852-3289fbc10d30"
+                        },
+                        {
+                            "id":  "7b5e805f-aed0-4b9f-a7c2-0a92c9b76c6c",
+                            "name":  "Egman Events OP18 Triple Win-A-Box",
+                            "date":  "2026-12-01",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  41,
+                            "top_cut":  8,
+                            "decklists":  8,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=7b5e805f-aed0-4b9f-a7c2-0a92c9b76c6c"
+                        },
+                        {
+                            "id":  "ec89f502-01ff-4b11-aa22-fe4819132172",
+                            "name":  "Victory Road\u0027s Alicante Regionals",
+                            "date":  "2026-11-29",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  1536,
+                            "top_cut":  32,
+                            "decklists":  32,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=ec89f502-01ff-4b11-aa22-fe4819132172"
+                        },
+                        {
+                            "id":  "2a22ed18-fe71-49a1-b1ae-54d61be35aba",
+                            "name":  "Osaka CS",
+                            "date":  "2026-11-29",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  512,
+                            "top_cut":  16,
+                            "decklists":  13,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=2a22ed18-fe71-49a1-b1ae-54d61be35aba"
+                        },
+                        {
+                            "id":  "c78e745c-080b-4300-9d3e-01cd82e8bae0",
+                            "name":  "Flagship Battle EX in BANDAI CARD GAMES Fest 26-27 in Hong Kong S.A.R",
+                            "date":  "2026-11-28",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  null,
+                            "top_cut":  8,
+                            "decklists":  8,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=c78e745c-080b-4300-9d3e-01cd82e8bae0"
+                        },
+                        {
+                            "id":  "77a855a8-1b67-4040-a083-bac5fad4d98d",
+                            "name":  "Flame-Flame Fruit Coliseum Final in Hong Kong S.A.R (Day 2)",
+                            "date":  "2026-11-28",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  null,
+                            "top_cut":  8,
+                            "decklists":  8,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=77a855a8-1b67-4040-a083-bac5fad4d98d"
+                        },
+                        {
+                            "id":  "3b218b8a-46f0-44f1-a3fb-55f07f4ea315",
+                            "name":  "BANDAI CARD GAMES Fest 26-27 in Hong Kong S.A.R Championship2026 -1on1",
+                            "date":  "2026-11-28",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  null,
+                            "top_cut":  8,
+                            "decklists":  8,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=3b218b8a-46f0-44f1-a3fb-55f07f4ea315"
+                        },
+                        {
+                            "id":  "0e0ecdd1-3bcf-4a93-b922-2ed042c93061",
+                            "name":  "Flame-Flame Fruit Coliseum Final in Malaysia",
+                            "date":  "2026-11-28",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  null,
+                            "top_cut":  8,
+                            "decklists":  8,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=0e0ecdd1-3bcf-4a93-b922-2ed042c93061"
+                        },
+                        {
+                            "id":  "7027dc08-d0f2-417a-954f-37aa80448788",
+                            "name":  "Flame-Flame Fruit Coliseum in Hong Kong S.A.R",
+                            "date":  "2026-11-27",
+                            "format":  "OP18",
+                            "event_type":  "Large Official Event",
+                            "players":  null,
+                            "top_cut":  8,
+                            "decklists":  8,
+                            "url":  "https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18\u0026t=7027dc08-d0f2-417a-954f-37aa80448788"
+                        }
+                    ]
 }
