@@ -57,6 +57,12 @@
         <button type="button" class="cat-pill" data-cat="regional">Regional</button>
         <button type="button" class="cat-pill" data-cat="simulador_ranked">Ranqueada</button>
       </div>
+      <div class="cat-filter-bar" role="group" aria-label="Fonte dos confrontos">
+        <span class="cat-filter-label">Confrontos:</span>
+        <button type="button" class="src-pill active" data-msrc="combined">Combinado</button>
+        <button type="button" class="src-pill" data-msrc="oplay">OPlayTCG</button>
+        <button type="button" class="src-pill" data-msrc="tcgm">TCGMatch</button>
+      </div>
     </div>
   </header>
 
@@ -71,30 +77,19 @@
     <section id="tab-overview" class="tab-panel active" role="tabpanel">
       <div class="kpi-grid" id="kpi-grid"></div>
 
-      <!-- Gráfico em largura total (sem bloco técnico!) -->
+      <!-- Gráfico de 4 Quadrantes (simples e visual!) -->
       <article class="card scatter-card">
         <div class="card-header">
           <div>
             <h2>Quanto aparece × Chance de Vitória no Meta</h2>
-            <p class="card-desc">Quanto mais à direita, mais gente joga. Quanto mais acima, maior a chance de vencer. Clique no rosto de um líder para ver o guia completo.</p>
+            <p class="card-desc">Bata o olho nos 4 quadrantes e clique no rosto de um líder para abrir o guia dele.</p>
           </div>
           <div class="controls-row">
             <span class="filter-chip-active" id="active-filter-pill">Filtro: Todos</span>
-            <div class="segmented" id="ev-basis-toggle" role="group" aria-label="Base do gráfico">
-              <button type="button" data-basis="chance_all" class="active">Geral do filtro</button>
-              <button type="button" data-basis="chance_top8">Só vs Top 8</button>
-              <button type="button" data-basis="chance_played">Por inscrições</button>
-            </div>
           </div>
         </div>
-        <div class="chart-wrap">
-          <svg id="scatter-svg" viewBox="0 0 920 380" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Gráfico comparando quanto cada líder aparece com a chance de vitória no meta"></svg>
-        </div>
-        <div class="chart-legend">
-          <span><i class="dot dot-green"></i>Muito forte (≥ 52%)</span>
-          <span><i class="dot dot-yellow"></i>Bom / Equilibrado (48% – 51,9%)</span>
-          <span><i class="dot dot-red"></i>Difícil neste filtro (&lt; 48%)</span>
-          <span><i class="dot dot-blue"></i>Linha do 50%</span>
+        <div class="quadrant-board-wrap">
+          <div id="quadrant-board" class="quadrant-board" role="img" aria-label="Gráfico de 4 quadrantes mostrando melhores escolhas, joias escondidas, populares arriscados e em baixa"></div>
         </div>
       </article>
 
@@ -122,9 +117,9 @@
                 <th data-sort="name">Líder</th>
                 <th data-sort="meta_share_pct" class="num">Quanto aparece (%)</th>
                 <th data-sort="top_cut" class="num" id="th-tops-label">Tops</th>
-                <th data-sort="s2_overall_wr" class="num">Vitórias no geral</th>
-                <th data-sort="chance_all" class="num sort-active" title="Média de vitórias esperada enfrentando os decks mais populares deste filtro">Chance de Vitória (%)</th>
-                <th data-sort="chance_top8" class="num" title="Média de vitórias enfrentando apenas os 8 líderes mais presentes deste filtro">Vs Top 8 (%)</th>
+                <th data-sort="chance_all" class="num sort-active" title="Média de vitórias esperada enfrentando os decks mais populares deste filtro">Força no Meta (%)</th>
+                <th>Melhor contra</th>
+                <th>Sofre contra</th>
                 <th>Destaque</th>
               </tr>
             </thead>
@@ -138,7 +133,7 @@
         <div class="card-header">
           <div>
             <h2>Torneios incluídos neste filtro</h2>
-            <p class="card-desc">Clique em <strong>Ver Listas</strong> para abrir todas as decklists com imagens das cartas.</p>
+            <p class="card-desc">Base unificada sem duplicatas (Egman Events + OPlayTCG). Clique em <strong>Ver Listas</strong> para abrir as decklists com imagens.</p>
           </div>
           <a class="btn btn-primary" id="egman-all-link" href="https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18" target="_blank" rel="noopener">Ver no Egman Events ↗</a>
         </div>
@@ -297,7 +292,7 @@
 
   <footer class="footer">
     <div class="footer-inner">
-      <p><strong>Macauba TCG</strong> · <a href="https://www.instagram.com/macaubatcg/" target="_blank" rel="noopener">@macaubatcg</a> · Torneios via <a href="https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18" target="_blank" rel="noopener">Egman Events</a> · Confrontos via <a href="https://stats.tcgmatchmaking.com/matchups" target="_blank" rel="noopener">TCG Matchmaking</a>.</p>
+      <p><strong>Macauba TCG</strong> · <a href="https://www.instagram.com/macaubatcg/" target="_blank" rel="noopener">@macaubatcg</a> · Dados de <a href="https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18" target="_blank" rel="noopener">Egman Events</a>, <a href="https://oplaytcg.com/en/meta-stats" target="_blank" rel="noopener">OPlayTCG</a> e <a href="https://stats.tcgmatchmaking.com/matchups" target="_blank" rel="noopener">TCG Matchmaking</a>.</p>
       <p id="footer-updated"></p>
     </div>
   </footer>
