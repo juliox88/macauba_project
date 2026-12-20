@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OPTCG Meta Analytics · OP18 (EV &amp; Matchups)</title>
+  <meta name="description" content="Dashboard quantitativo do metagame de One Piece Card Game (OP18) cruzando resultados de Large Official Events com a matriz de matchups do TCG Matchmaking." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Cabeçalho fixo + Abas -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">OP</div>
+        <div>
+          <h1 class="brand-title">OPTCG Meta Analytics <span class="badge-format" id="format-badge">OP18</span></h1>
+          <p class="brand-sub" id="sources-subtitle">Large Official Events × LW - Standard</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="sync-badge" id="last-updated-badge" title="Data e hora da última sincronização de data/meta_data.json">
+          <span class="sync-dot" aria-hidden="true"></span>
+          Última atualização: carregando…
+        </span>
+        <button class="icon-btn" id="help-btn" type="button" aria-label="Como ler os indicadores" title="Como ler o EV Ponderado e a amostra (n)">?</button>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Seções do dashboard">
+      <button class="tab-btn active" role="tab" aria-selected="true" data-tab="overview">
+        Visão Geral
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="matrix">
+        Matriz de Matchups
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="explorer">
+        Explorador de Líderes
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="simulator">
+        Simulador de EV
+      </button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- Estado de erro caso falhe o fetch -->
+    <section id="error-banner" class="error-banner hidden" role="alert"></section>
+
+    <!-- ABA 1: VISÃO GERAL -->
+    <section id="tab-overview" class="tab-panel active" role="tabpanel">
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <div class="overview-grid">
+        <!-- Gráfico Interativo: Meta Share vs EV -->
+        <article class="card scatter-card">
+          <div class="card-header">
+            <div>
+              <h2>Meta Share (%) × EV Ponderado (%)</h2>
+              <p class="card-desc">Tamanho da bolha = Top Cuts na OP18 · Clique em um líder para abrir seu perfil.</p>
+            </div>
+            <div class="segmented" id="ev-basis-toggle" role="group" aria-label="Base de cálculo do EV">
+              <button type="button" data-basis="ev_16" class="active">EV 16 (97,4%)</button>
+              <button type="button" data-basis="ev_top8">Top 8</button>
+              <button type="button" data-basis="ev_played">Participações</button>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <svg id="scatter-svg" viewBox="0 0 760 400" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Gráfico de dispersão Meta Share versus EV Ponderado"></svg>
+          </div>
+          <div class="chart-legend">
+            <span><i class="dot dot-green"></i>EV ≥ 52%</span>
+            <span><i class="dot dot-yellow"></i>48% – 51,9%</span>
+            <span><i class="dot dot-red"></i>&lt; 48%</span>
+            <span><i class="dot dot-warn"></i>Amostra baixa (&lt; 3 TCs)</span>
+          </div>
+        </article>
+
+        <!-- Resumo das Fontes -->
+        <article class="card sources-card">
+          <div class="card-header">
+            <h2>Escopo e Rigor Amostral</h2>
+            <button type="button" class="link-btn" id="open-help-inline">Entender o EV (?)</button>
+          </div>
+          <div id="scope-summary" class="scope-list"></div>
+        </article>
+      </div>
+
+      <!-- Ranking de EV Ponderado -->
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2>Ranking de EV Ponderado</h2>
+            <p class="card-desc">Clique nos cabeçalhos para ordenar · Fórmula: <code>EV(A) = Σ (MetaShare_Oponente × WR_A_vs_Oponente)</code></p>
+          </div>
+          <div class="controls-row">
+            <input type="search" id="overview-search" class="input" placeholder="Buscar líder ou código…" />
+            <label class="toggle-chip">
+              <input type="checkbox" id="show-s1-only-overview" />
+              <span>Mostrar sem matchup (N/D)</span>
+            </label>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table" id="ev-table">
+            <thead>
+              <tr>
+                <th data-sort="rank">#</th>
+                <th data-sort="name">Líder</th>
+                <th data-sort="meta_share_pct" class="num">Meta Share (%)</th>
+                <th data-sort="top_cut" class="num">Tops (n)</th>
+                <th data-sort="s2_overall_wr" class="num">WR Geral (S2)</th>
+                <th data-sort="ev_16" class="num sort-active">EV 16 (%)</th>
+                <th data-sort="ev_top8" class="num">EV Top 8 (%)</th>
+                <th data-sort="ev_played" class="num">EV Partic. (%)</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="ev-table-body"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ABA 2: MATRIZ DE MATCHUPS -->
+    <section id="tab-matrix" class="tab-panel" role="tabpanel">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2>Matriz de Matchups (Heatmap Interativo)</h2>
+            <p class="card-desc">Linha = Seu líder · Coluna = Oponente · Passe o mouse para ver Win Rate, <code>n</code>, V/D e split 1º/2º turno.</p>
+          </div>
+          <div class="segmented" id="matrix-metric-toggle" role="group" aria-label="Métrica exibida na matriz">
+            <button type="button" data-metric="wr" class="active">Win Rate (%)</button>
+            <button type="button" data-metric="split">1º / 2º Turno</button>
+            <button type="button" data-metric="games">Jogos (n)</button>
+          </div>
+        </div>
+
+        <div class="matrix-toolbar">
+          <input type="search" id="matrix-search" class="input" placeholder="Buscar líder (filtra linhas e destaca colunas)…" />
+          <label class="select-wrap">
+            <span>Amostra mínima (<code>n</code>):</span>
+            <select id="matrix-min-n" class="input">
+              <option value="30" selected>n &lt; 30 (padrão)</option>
+              <option value="100">n &lt; 100</option>
+              <option value="250">n &lt; 250</option>
+              <option value="500">n &lt; 500</option>
+            </select>
+          </label>
+          <label class="select-wrap">
+            <span>Ação p/ baixa amostra:</span>
+            <select id="matrix-low-mode" class="input">
+              <option value="flag" selected>Sinalizar (alerta + opacidade)</option>
+              <option value="hide">Ocultar valor</option>
+            </select>
+          </label>
+          <label class="toggle-chip">
+            <input type="checkbox" id="matrix-show-nd" />
+            <span>Incluir ausentes da S2 (N/D)</span>
+          </label>
+        </div>
+
+        <div class="heatmap-legend">
+          <span class="leg-item"><i class="swatch sw-fav"></i>Favorável (≥ 55%)</span>
+          <span class="leg-item"><i class="swatch sw-even"></i>Equilibrado (45,1% – 54,9%)</span>
+          <span class="leg-item"><i class="swatch sw-unfav"></i>Desfavorável (≤ 45%)</span>
+          <span class="leg-item"><i class="swatch sw-nd"></i>N/D / Mirror</span>
+          <span class="leg-item"><span class="warn-pill">!</span> Baixa amostra (n &lt; limite)</span>
+        </div>
+
+        <div class="heatmap-scroll">
+          <table class="heatmap-table" id="heatmap-table"></table>
+        </div>
+        <p class="footnote" id="matrix-footnote"></p>
+      </article>
+    </section>
+
+    <!-- ABA 3: EXPLORADOR DE LÍDERES -->
+    <section id="tab-explorer" class="tab-panel" role="tabpanel">
+      <div class="explorer-layout">
+        <aside class="card explorer-sidebar">
+          <div class="sidebar-head">
+            <h2>Líderes</h2>
+            <input type="search" id="explorer-search" class="input" placeholder="Filtrar líder…" />
+          </div>
+          <div class="leader-list" id="explorer-leader-list"></div>
+        </aside>
+
+        <section class="explorer-detail" id="explorer-detail"></section>
+      </div>
+    </section>
+
+    <!-- ABA 4: SIMULADOR DE EV -->
+    <section id="tab-simulator" class="tab-panel" role="tabpanel">
+      <div class="sim-layout">
+        <article class="card sim-controls-card">
+          <div class="card-header">
+            <div>
+              <h2>Configurar Meta Local (%)</h2>
+              <p class="card-desc">Ajuste o Meta Share esperado dos oponentes para recalcular o EV em tempo real.</p>
+            </div>
+            <div class="sim-sum-badge" id="sim-sum-badge">Soma: 100,0%</div>
+          </div>
+
+          <div class="sim-actions">
+            <button type="button" class="btn btn-primary" id="sim-reset-official">Resetar para Meta Oficial (OP18)</button>
+            <button type="button" class="btn" id="sim-preset-played">Usar % de Participações</button>
+            <button type="button" class="btn" id="sim-preset-top2">Foco Top 2 (Buggy + Xebec)</button>
+            <button type="button" class="btn" id="sim-normalize">Normalizar 100%</button>
+          </div>
+
+          <div class="sim-toggles">
+            <label class="toggle-chip">
+              <input type="checkbox" id="sim-include-mirror" checked />
+              <span>Incluir mirror match (50,0%)</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="sim-only-top8" />
+              <span>Mostrar apenas Top 8 sliders</span>
+            </label>
+          </div>
+
+          <div class="sim-sliders" id="sim-sliders"></div>
+        </article>
+
+        <article class="card sim-results-card">
+          <div class="card-header">
+            <div>
+              <h2>Ranking de EV Recalculado</h2>
+              <p class="card-desc">Comparado ao <code>EV_16</code> oficial da OP18 (coluna Δ).</p>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table" id="sim-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Líder</th>
+                  <th class="num">EV Simulado</th>
+                  <th class="num">Δ vs Oficial</th>
+                  <th class="num">EV Oficial</th>
+                </tr>
+              </thead>
+              <tbody id="sim-table-body"></tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <p>Dados exclusivamente estatísticos de <a href="https://carloshximenes.github.io/meta-optcg/#/OP18/torneios?tipo=Large+Official+Event" target="_blank" rel="noopener">Meta OPTCG</a> e <a href="https://stats.tcgmatchmaking.com/matchups" target="_blank" rel="noopener">TCG Matchmaking</a>. Nenhum valor ausente é estimado.</p>
+      <p id="footer-updated"></p>
+    </div>
+  </footer>
+
+  <!-- Tooltip flutuante -->
+  <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
+
+  <!-- Modal de Ajuda -->
+  <div id="help-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="help-modal-title">Como ler os indicadores</h2>
+        <button type="button" class="icon-btn" id="help-close" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-item">
+          <h3>EV Ponderado (Win Rate Esperado)</h3>
+          <p>Estima a taxa de vitória esperada de um líder contra a distribuição real do metagame:</p>
+          <code>EV(A) = Σ (MetaShare_Oponente × WinRate_A_vs_Oponente)</code>
+          <p>Na base <strong>EV 16</strong>, usamos os 16 líderes presentes em ambas as fontes (<code>335/344 = 97,38%</code> do Top Cut da OP18, renormalizados a 100%). Também exibimos <strong>EV Top 8</strong> (<code>85,17%</code>) e <strong>EV Participações</strong> (4 eventos com breakdown completo/parcial).</p>
+        </div>
+        <div class="help-item">
+          <h3>Amostra (<code>n</code>) e rigor estatístico</h3>
+          <ul>
+            <li>Em <strong>matchups</strong>, pares com <code>n &lt; 30</code> partidas são sinalizados como <strong>Amostra Baixa</strong> (inconclusivos). Na coleta atual de <code>LW - Standard</code>, o menor par tem <code>n = 30</code>.</li>
+            <li>Em <strong>torneios</strong>, líderes com <code>&lt; 3</code> representações no Top Cut são marcados como <strong>Inconclusivos</strong>.</li>
+            <li>Células ausentes exibem <strong>N/D</strong> em cinza — nenhum número é inventado ou interpolado.</li>
+          </ul>
+        </div>
+        <div class="help-item">
+          <h3>Core Obrigatório vs. Techs</h3>
+          <ul>
+            <li><strong>Core Obrigatório:</strong> cartas usadas em <code>3x</code> ou <code>4x</code> em <code>&gt; 75%</code> das listas do líder nos Large Official Events.</li>
+            <li><strong>Techs / Variações:</strong> cartas em <code>25% – 60%</code> das listas ou com forte uso pontual (<code>1x – 2x</code> em <code>≥ 25%</code>). Como a Fonte 1 não publica logs partida a partida por lista, a associação com matchups é apenas coincidência distribucional.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

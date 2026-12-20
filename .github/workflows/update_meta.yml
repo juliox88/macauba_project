@@ -1,0 +1,93 @@
+name: Atualizar Metagame OP18 & Publicar GitHub Pages
+
+on:
+  schedule:
+    # 08:00 e 20:00 no horário de Brasília (UTC-3)
+    - cron: '0 11,23 * * *'
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'index.html'
+      - 'styles.css'
+      - 'app.js'
+      - 'data/meta_data.json'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "optcg-meta-pages"
+  cancel-in-progress: false
+
+jobs:
+  update-data:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: '.github/scripts/requirements.txt'
+
+      - name: Instalar dependências Python e Chromium (Playwright)
+        run: |
+          pip install -r .github/scripts/requirements.txt
+          playwright install --with-deps chromium
+
+      - name: Executar script de coleta e recálculo do EV
+        env:
+          OPTCG_FORMAT: OP18
+          TCGMATCHMAKING_STORAGE_STATE: ${{ secrets.TCGMATCHMAKING_STORAGE_STATE }}
+        run: python .github/scripts/update_data.py --preserve-s2-on-auth
+
+      - name: Commit e push somente se data/meta_data.json mudou
+        id: commit
+        run: |
+          if git diff --quiet data/meta_data.json; then
+            echo "Nenhuma alteração em data/meta_data.json."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/meta_data.json
+            git commit -m "chore(data): atualizar meta OP18 [$(date -u '+%Y-%m-%d %H:%M UTC')]"
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy-pages:
+    needs: [update-data]
+    if: always() && (needs.update-data.result == 'success' || github.event_name == 'push')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout da versão mais recente
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Enviar arquivos estáticos do dashboard
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+
+      - name: Publicar no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

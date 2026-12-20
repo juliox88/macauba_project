@@ -1,0 +1,9 @@
+# Temporários e sistema
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+.env
+auth.json
+*.tmp
+.meta_tmp_*.json
