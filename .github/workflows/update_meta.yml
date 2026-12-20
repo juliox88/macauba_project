@@ -49,7 +49,6 @@ jobs:
       - name: Executar coleta (Egman Events + TCG Matchmaking) e recálculo do EV
         env:
           OPTCG_FORMAT: OP18
-          OPTCG_EVENT_TYPE: Large Official Event
           TCGMATCHMAKING_STORAGE_STATE: ${{ secrets.TCGMATCHMAKING_STORAGE_STATE }}
         run: python .github/scripts/update_data.py
 
