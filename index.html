@@ -3,8 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OPTCG Meta Analytics · OP18 (EV &amp; Matchups)</title>
-  <meta name="description" content="Dashboard quantitativo do metagame de One Piece Card Game (OP18) cruzando resultados de Large Official Events com a matriz de matchups do TCG Matchmaking." />
+  <title>Macauba TCG — Análise de Meta OPTCG</title>
+  <meta name="description" content="Dashboard quantitativo da comunidade Macauba TCG (Fortaleza, CE) para o metagame de One Piece Card Game (OP18), cruzando Egman Events com TCG Matchmaking." />
+  <meta name="theme-color" content="#120E0B" />
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/macauba-logo.png" />
+  <meta property="og:title" content="Macauba TCG — Análise de Meta OPTCG" />
+  <meta property="og:image" content="assets/macauba-logo.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -12,14 +17,22 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">OP</div>
+        <img class="brand-logo" src="assets/macauba-logo.png" alt="Logo Macauba TCG" width="44" height="44" />
         <div>
-          <h1 class="brand-title">OPTCG Meta Analytics <span class="badge-format" id="format-badge">OP18</span></h1>
+          <h1 class="brand-title">Macauba TCG <span class="brand-sep">|</span> <span class="brand-title-sub">Meta Analytics</span> <span class="badge-format" id="format-badge">OP18</span></h1>
           <p class="brand-sub" id="sources-subtitle">Egman Events (Large Official Events) × TCG Matchmaking</p>
         </div>
       </div>
 
       <div class="topbar-actions">
+        <a class="ig-link" href="https://www.instagram.com/macaubatcg/" target="_blank" rel="noopener" title="Instagram oficial da Macauba TCG">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+            <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+            <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+          </svg>
+          <span>@macaubatcg</span>
+        </a>
         <span class="sync-badge" id="last-updated-badge" title="Data e hora da última sincronização de data/meta_data.json">
           <span class="sync-dot" aria-hidden="true"></span>
           Última atualização: carregando…
@@ -73,6 +86,7 @@
             <span><i class="dot dot-green"></i>EV ≥ 52%</span>
             <span><i class="dot dot-yellow"></i>48% – 51,9%</span>
             <span><i class="dot dot-red"></i>&lt; 48%</span>
+            <span><i class="dot dot-blue"></i>Equilíbrio (50%)</span>
             <span><i class="dot dot-warn"></i>Amostra baixa (&lt; 3 TCs)</span>
           </div>
         </article>
@@ -278,7 +292,7 @@
 
   <footer class="footer">
     <div class="footer-inner">
-      <p>Dados exclusivamente estatísticos de <a href="https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18" target="_blank" rel="noopener">Egman Events</a> e <a href="https://stats.tcgmatchmaking.com/matchups" target="_blank" rel="noopener">TCG Matchmaking</a>. Nenhum valor ausente é estimado.</p>
+      <p><strong>Macauba TCG</strong> · <a href="https://www.instagram.com/macaubatcg/" target="_blank" rel="noopener">@macaubatcg</a> · Dados exclusivamente estatísticos de <a href="https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18" target="_blank" rel="noopener">Egman Events</a> e <a href="https://stats.tcgmatchmaking.com/matchups" target="_blank" rel="noopener">TCG Matchmaking</a>.</p>
       <p id="footer-updated"></p>
     </div>
   </footer>

@@ -61,19 +61,19 @@
   };
 
   const heatmapBg = (wr, isMirror) => {
-    if (wr === null || wr === undefined) return "rgba(148, 163, 184, 0.07)";
-    if (isMirror) return "rgba(148, 163, 184, 0.14)";
+    if (wr === null || wr === undefined) return "rgba(187, 173, 150, 0.05)";
+    if (isMirror) return "rgba(187, 173, 150, 0.10)";
     if (wr >= 55) {
       const t = Math.min(1, (wr - 55) / 25);
-      return `rgba(34, 197, 94, ${(0.22 + t * 0.45).toFixed(2)})`;
+      return `rgba(34, 197, 94, ${(0.24 + t * 0.44).toFixed(2)})`;
     }
     if (wr <= 45) {
       const t = Math.min(1, (45 - wr) / 25);
-      return `rgba(239, 68, 68, ${(0.22 + t * 0.45).toFixed(2)})`;
+      return `rgba(239, 68, 68, ${(0.24 + t * 0.44).toFixed(2)})`;
     }
-    // Equilibrado 45.1 - 54.9
+    // Equilibrado 45.1 - 54.9 (neutro slate p/ não conflitar com âmbar Macauba)
     const dist = Math.abs(wr - 50) / 5;
-    return `rgba(234, 179, 8, ${(0.10 + (1 - dist) * 0.16).toFixed(2)})`;
+    return `rgba(148, 163, 184, ${(0.12 + (1 - dist) * 0.14).toFixed(2)})`;
   };
 
   const esc = (s) =>
@@ -175,7 +175,7 @@
     const grid = document.getElementById("kpi-grid");
     const cards = [
       {
-        color: "#22c55e",
+        color: "#C98F3F",
         label: "Melhor EV Ponderado (EV 16)",
         value: fmtPct(k.best_ev_overall.ev_16, 2),
         leader: `${k.best_ev_overall.name} (${k.best_ev_overall.code})`,
@@ -183,7 +183,7 @@
         code: k.best_ev_overall.code,
       },
       {
-        color: "#38bdf8",
+        color: "#369EDA",
         label: "Maior Meta Share (Egman Events)",
         value: fmtPct(k.highest_share.share_pct, 2),
         leader: `${k.highest_share.name} (${k.highest_share.code})`,
@@ -191,7 +191,7 @@
         code: k.highest_share.code,
       },
       {
-        color: "#4ade80",
+        color: "#22C55E",
         label: "Melhor Anti-Meta (WR ≥ 55% vs Top 2)",
         value: fmtPct(k.best_anti_meta.weighted_vs_top2, 1),
         leader: `${k.best_anti_meta.name} (${k.best_anti_meta.code})`,
@@ -199,7 +199,7 @@
         code: k.best_anti_meta.code,
       },
       {
-        color: "#ef4444",
+        color: "#EF4444",
         label: "Maior Risco Estatístico (EV < 50%)",
         value: fmtPct(k.highest_risk.ev_16, 2),
         leader: `${k.highest_risk.name} (${k.highest_risk.code})`,
@@ -300,27 +300,27 @@
     for (let e = minEV; e <= maxEV; e += 2) {
       const yy = y(e);
       const is50 = e === 50;
-      grid += `<line x1="${m.left}" y1="${yy}" x2="${W - m.right}" y2="${yy}" stroke="${is50 ? "#38bdf8" : "#334155"}" stroke-width="${is50 ? 1.4 : 0.7}" stroke-dasharray="${is50 ? "5 4" : "none"}" opacity="${is50 ? 0.85 : 0.65}" />`;
-      grid += `<text x="${m.left - 10}" y="${yy + 4}" text-anchor="end" font-size="11" fill="${is50 ? "#38bdf8" : "#94a3b8"}">${e}%</text>`;
+      grid += `<line x1="${m.left}" y1="${yy}" x2="${W - m.right}" y2="${yy}" stroke="${is50 ? "#369EDA" : "#3A2E23"}" stroke-width="${is50 ? 1.5 : 0.75}" stroke-dasharray="${is50 ? "5 4" : "none"}" opacity="${is50 ? 0.9 : 0.7}" />`;
+      grid += `<text x="${m.left - 10}" y="${yy + 4}" text-anchor="end" font-size="11" fill="${is50 ? "#7CC4EC" : "#A69885"}">${e}%</text>`;
     }
     for (let s = 0; s <= Math.ceil(maxShare); s += 5) {
       const xx = x(s);
-      grid += `<line x1="${xx}" y1="${m.top}" x2="${xx}" y2="${H - m.bottom}" stroke="#334155" stroke-width="0.7" opacity="0.5" />`;
-      grid += `<text x="${xx}" y="${H - m.bottom + 18}" text-anchor="middle" font-size="11" fill="#94a3b8">${s}%</text>`;
+      grid += `<line x1="${xx}" y1="${m.top}" x2="${xx}" y2="${H - m.bottom}" stroke="#3A2E23" stroke-width="0.75" opacity="0.55" />`;
+      grid += `<text x="${xx}" y="${H - m.bottom + 18}" text-anchor="middle" font-size="11" fill="#A69885">${s}%</text>`;
     }
 
     const labelOffsets = {
-      "ST10-002": { dx: 0, dy: -12, anchor: "start" },
-      "OP18-021": { dx: 2, dy: 13, anchor: "start" },
-      "OP17-039": { dx: 4, dy: -2, anchor: "start" },
-      "OP09-042": { dx: -4, dy: 4, anchor: "end" },
-      "OP15-058": { dx: 4, dy: 4, anchor: "start" },
-      "OP14-001": { dx: 4, dy: -5, anchor: "start" },
-      "OP13-001": { dx: 4, dy: 12, anchor: "start" },
-      "EB05-010": { dx: 4, dy: 10, anchor: "start" },
-      "OP18-079": { dx: 4, dy: 4, anchor: "start" },
-      "OP18-060": { dx: 4, dy: 4, anchor: "start" },
-      "OP09-081": { dx: 4, dy: 3, anchor: "start" },
+      "ST10-002": { dx: 2, dy: -16, anchor: "start" },
+      "OP18-021": { dx: 4, dy: 16, anchor: "start" },
+      "OP17-039": { dx: 5, dy: 2, anchor: "start" },
+      "OP09-042": { dx: -6, dy: 4, anchor: "end" },
+      "OP15-058": { dx: 5, dy: -6, anchor: "start" },
+      "OP14-001": { dx: 5, dy: -10, anchor: "start" },
+      "OP13-001": { dx: 5, dy: 14, anchor: "start" },
+      "EB05-010": { dx: -5, dy: 22, anchor: "start" },
+      "OP18-079": { dx: 6, dy: 6, anchor: "start" },
+      "OP18-060": { dx: 5, dy: 4, anchor: "start" },
+      "OP09-081": { dx: 5, dy: 4, anchor: "start" },
     };
 
     const circles = pts
@@ -330,16 +330,16 @@
         const cy = y(p[basis]);
         const r = rScale(p.top_cut);
         const ev = p[basis];
-        const color = ev >= 52 ? "#22c55e" : ev >= 48 ? "#eab308" : "#ef4444";
-        const stroke = p.low_sample_tournament ? "#fde047" : "#0b1120";
+        const color = ev >= 52 ? "#22C55E" : ev >= 48 ? "#C98F3F" : "#EF4444";
+        const stroke = p.low_sample_tournament ? "#F7E387" : "#0B0806";
         const dash = p.low_sample_tournament ? 'stroke-dasharray="3 2"' : "";
         const off = labelOffsets[p.code];
         const label = off
-          ? `<text x="${cx + (off.anchor === "end" ? -r + off.dx : r + off.dx)}" y="${cy + off.dy}" text-anchor="${off.anchor}" font-size="10.5" font-weight="600" fill="#e2e8f0" style="pointer-events:none">${esc(p.name === p.code ? p.code : `${p.name.split(".")[0]} (${p.code})`)}</text>`
+          ? `<text x="${cx + (off.anchor === "end" ? -r + off.dx : r + off.dx)}" y="${cy + off.dy}" text-anchor="${off.anchor}" font-size="10.5" font-weight="600" fill="#FAF5EE" style="pointer-events:none">${esc(p.name === p.code ? p.code : `${p.name.split(".")[0]} (${p.code})`)}</text>`
           : "";
         return `
           <g class="scatter-pt" data-code="${esc(p.code)}" style="cursor:pointer">
-            <circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}" fill-opacity="0.72" stroke="${stroke}" stroke-width="1.6" ${dash} />
+            <circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}" fill-opacity="0.78" stroke="${stroke}" stroke-width="1.6" ${dash} />
             ${label}
           </g>`;
       })
@@ -349,11 +349,11 @@
       basis === "ev_16" ? "EV 16 (%)" : basis === "ev_top8" ? "EV Top 8 (%)" : "EV Participações (%)";
 
     svg.innerHTML = `
-      <rect x="${m.left}" y="${m.top}" width="${iw}" height="${ih}" fill="#0b1120" rx="6" />
+      <rect x="${m.left}" y="${m.top}" width="${iw}" height="${ih}" fill="#0B0806" rx="6" />
       ${grid}
-      <text x="${m.left + iw / 2}" y="${H - 10}" text-anchor="middle" font-size="12" font-weight="600" fill="#cbd5e1">Meta Share no Top Cut OP18 (%)</text>
-      <text x="16" y="${m.top + ih / 2}" text-anchor="middle" font-size="12" font-weight="600" fill="#cbd5e1" transform="rotate(-90 16 ${m.top + ih / 2})">${basisLabel}</text>
-      <text x="${W - m.right - 6}" y="${y(50) - 6}" text-anchor="end" font-size="10" fill="#38bdf8">Linha de equilíbrio (50%)</text>
+      <text x="${m.left + iw / 2}" y="${H - 10}" text-anchor="middle" font-size="12" font-weight="600" fill="#DFD5C7">Meta Share no Top Cut OP18 (%)</text>
+      <text x="16" y="${m.top + ih / 2}" text-anchor="middle" font-size="12" font-weight="600" fill="#DFD5C7" transform="rotate(-90 16 ${m.top + ih / 2})">${basisLabel}</text>
+      <text x="${W - m.right - 6}" y="${y(50) - 22}" text-anchor="end" font-size="10" fill="#7CC4EC">Linha de equilíbrio (50%)</text>
       ${circles}
     `;
 
@@ -402,7 +402,7 @@
     const barEV = (val) => {
       if (val === null || val === undefined) return `<span class="val-nd">N/D</span>`;
       const pct = Math.max(0, Math.min(100, ((val - 38) / 22) * 100));
-      const color = val >= 52 ? "#22c55e" : val >= 48 ? "#eab308" : "#ef4444";
+      const color = val >= 52 ? "#22C55E" : val >= 48 ? "#C98F3F" : "#EF4444";
       return `<div class="bar-wrap"><div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${color}"></div></div><span class="${val >= 50 ? "val-good" : "val-bad"}">${fmtPct(val, 2)}</span></div>`;
     };
 
@@ -429,7 +429,7 @@
             </td>
             <td class="num">
               <div class="bar-wrap">
-                <div class="bar-track"><div class="bar-fill" style="width:${shareW.toFixed(1)}%;background:#38bdf8"></div></div>
+                <div class="bar-track"><div class="bar-fill" style="width:${shareW.toFixed(1)}%;background:#369EDA"></div></div>
                 <span>${fmtPct(l.meta_share_pct, 2)}</span>
               </div>
             </td>
@@ -519,7 +519,7 @@
           dimCls.trim(),
         ].filter(Boolean).join(" ");
 
-        const textColor = isMirror ? "#94a3b8" : wr >= 55 ? "#dcfce7" : wr <= 45 ? "#fee2e2" : "#fef3c7";
+        const textColor = isMirror ? "#A69885" : wr >= 55 ? "#DCFCE7" : wr <= 45 ? "#FEE2E2" : "#FAF5EE";
         tbody += `<td class="${cls}" style="background:${bg};color:${textColor}" data-row="${ri}" data-col="${ci}" data-r="${esc(r)}" data-c="${esc(c)}">${esc(label)}</td>`;
       });
       tbody += `</tr>`;
