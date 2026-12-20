@@ -3,29 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Macauba TCG — Análise de Meta OPTCG</title>
-  <meta name="description" content="Dashboard quantitativo da comunidade Macauba TCG (Fortaleza, CE) para o metagame de One Piece Card Game (OP18), cruzando Egman Events com TCG Matchmaking." />
+  <title>Macauba TCG — Meta de One Piece TCG</title>
+  <meta name="description" content="Descubra os decks mais fortes, contra quem cada líder ganha e perde, listas campeãs e simule o meta da sua loja — Macauba TCG (Fortaleza, CE)." />
   <meta name="theme-color" content="#120E0B" />
   <link rel="icon" type="image/png" href="assets/favicon.png" />
   <link rel="apple-touch-icon" href="assets/macauba-logo.png" />
-  <meta property="og:title" content="Macauba TCG — Análise de Meta OPTCG" />
+  <meta property="og:title" content="Macauba TCG — Meta de One Piece TCG" />
   <meta property="og:image" content="assets/macauba-logo.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Cabeçalho fixo + Abas + Barra de Filtros Global -->
+  <!-- Cabeçalho fixo + Abas + Filtros globais -->
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
         <img class="brand-logo" src="assets/macauba-logo.png" alt="Logo Macauba TCG" width="44" height="44" />
         <div>
-          <h1 class="brand-title">Macauba TCG <span class="brand-sep">|</span> <span class="brand-title-sub">Meta Analytics</span> <span class="badge-format" id="format-badge">OP18</span></h1>
-          <p class="brand-sub" id="sources-subtitle">Egman Events × TCG Matchmaking</p>
+          <h1 class="brand-title">Macauba TCG <span class="brand-sep">|</span> <span class="brand-title-sub">Meta One Piece</span> <span class="badge-format" id="format-badge">OP18</span></h1>
+          <p class="brand-sub" id="sources-subtitle">Torneios e confrontos atualizados</p>
         </div>
       </div>
 
       <div class="topbar-actions">
-        <a class="ig-link" href="https://www.instagram.com/macaubatcg/" target="_blank" rel="noopener" title="Instagram oficial da Macauba TCG">
+        <a class="ig-link" href="https://www.instagram.com/macaubatcg/" target="_blank" rel="noopener" title="Instagram da Macauba TCG">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
             <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
@@ -33,24 +33,24 @@
           </svg>
           <span>@macaubatcg</span>
         </a>
-        <span class="sync-badge" id="last-updated-badge" title="Data e hora da última sincronização de data/meta_data.json">
+        <span class="sync-badge" id="last-updated-badge">
           <span class="sync-dot" aria-hidden="true"></span>
-          Última atualização: carregando…
+          Atualizado: carregando…
         </span>
-        <button class="icon-btn" id="help-btn" type="button" aria-label="Como ler os indicadores" title="Como ler o EV Ponderado e a amostra (n)">?</button>
+        <button class="icon-btn" id="help-btn" type="button" aria-label="Como usar o site" title="Como ler o site">?</button>
       </div>
     </div>
 
     <div class="nav-row">
-      <nav class="tabs" role="tablist" aria-label="Seções do dashboard">
+      <nav class="tabs" role="tablist" aria-label="Seções do site">
         <button class="tab-btn active" role="tab" aria-selected="true" data-tab="overview">Visão Geral</button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="matrix">Matriz de Matchups</button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="explorer">Explorador de Líderes</button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="simulator">Simulador de EV</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="matrix">Confrontos</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="explorer">Guias de Líderes</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="simulator">Simulador de Meta Local</button>
       </nav>
 
-      <div class="cat-filter-bar" role="group" aria-label="Filtrar por categoria de competição">
-        <span class="cat-filter-label">Origem:</span>
+      <div class="cat-filter-bar" role="group" aria-label="Filtrar torneios">
+        <span class="cat-filter-label">Filtro:</span>
         <button type="button" class="cat-pill active" data-cat="todos">Todos</button>
         <button type="button" class="cat-pill" data-cat="comunidade">Comunidade</button>
         <button type="button" class="cat-pill" data-cat="oficial">Oficiais</button>
@@ -64,58 +64,53 @@
     <section id="error-banner" class="error-banner hidden" role="alert"></section>
     <section id="empty-cat-banner" class="empty-banner hidden" role="status">
       <strong>Sem dados suficientes para este filtro no momento.</strong>
-      <p>Selecione outra categoria de competição no topo para visualizar os resultados disponíveis.</p>
+      <p>Escolha outra opção de filtro no topo para ver os decks e confrontos.</p>
     </section>
 
     <!-- ABA 1: VISÃO GERAL -->
     <section id="tab-overview" class="tab-panel active" role="tabpanel">
       <div class="kpi-grid" id="kpi-grid"></div>
 
-      <div class="overview-grid">
-        <article class="card scatter-card">
-          <div class="card-header">
-            <div>
-              <h2>Meta Share (%) × EV Ponderado (%)</h2>
-              <p class="card-desc">Tamanho da bolha = representação · Clique em um líder para abrir perfil e decklists.</p>
+      <!-- Gráfico em largura total (sem bloco técnico!) -->
+      <article class="card scatter-card">
+        <div class="card-header">
+          <div>
+            <h2>Quanto aparece × Chance de Vitória no Meta</h2>
+            <p class="card-desc">Quanto mais à direita, mais gente joga. Quanto mais acima, maior a chance de vencer. Clique no rosto de um líder para ver o guia completo.</p>
+          </div>
+          <div class="controls-row">
+            <span class="filter-chip-active" id="active-filter-pill">Filtro: Todos</span>
+            <div class="segmented" id="ev-basis-toggle" role="group" aria-label="Base do gráfico">
+              <button type="button" data-basis="chance_all" class="active">Geral do filtro</button>
+              <button type="button" data-basis="chance_top8">Só vs Top 8</button>
+              <button type="button" data-basis="chance_played">Por inscrições</button>
             </div>
-            <div class="segmented" id="ev-basis-toggle" role="group" aria-label="Base de cálculo do EV">
-              <button type="button" data-basis="ev_16" class="active">EV 16</button>
-              <button type="button" data-basis="ev_top8">Top 8</button>
-              <button type="button" data-basis="ev_played">Participações</button>
-            </div>
           </div>
-          <div class="chart-wrap">
-            <svg id="scatter-svg" viewBox="0 0 760 400" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Gráfico de dispersão Meta Share versus EV Ponderado"></svg>
-          </div>
-          <div class="chart-legend">
-            <span><i class="dot dot-green"></i>EV ≥ 52%</span>
-            <span><i class="dot dot-yellow"></i>48% – 51,9%</span>
-            <span><i class="dot dot-red"></i>&lt; 48%</span>
-            <span><i class="dot dot-blue"></i>Equilíbrio (50%)</span>
-            <span><i class="dot dot-warn"></i>Amostra baixa (&lt; 3 TCs)</span>
-          </div>
-        </article>
+        </div>
+        <div class="chart-wrap">
+          <svg id="scatter-svg" viewBox="0 0 920 380" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Gráfico comparando quanto cada líder aparece com a chance de vitória no meta"></svg>
+        </div>
+        <div class="chart-legend">
+          <span><i class="dot dot-green"></i>Muito forte (≥ 52%)</span>
+          <span><i class="dot dot-yellow"></i>Bom / Equilibrado (48% – 51,9%)</span>
+          <span><i class="dot dot-red"></i>Difícil neste filtro (&lt; 48%)</span>
+          <span><i class="dot dot-blue"></i>Linha do 50%</span>
+        </div>
+      </article>
 
-        <article class="card sources-card">
-          <div class="card-header">
-            <h2>Escopo e Rigor Amostral</h2>
-            <button type="button" class="link-btn" id="open-help-inline">Entender o EV (?)</button>
-          </div>
-          <div id="scope-summary" class="scope-list"></div>
-        </article>
-      </div>
-
+      <!-- Ranking de Força no Meta -->
       <article class="card">
         <div class="card-header">
           <div>
-            <h2>Ranking de EV Ponderado</h2>
-            <p class="card-desc">Clique nos cabeçalhos para ordenar · Fórmula: <code>EV(A) = Σ (MetaShare_Egman × WR_TCGMatchmaking)</code></p>
+            <h2>Ranking de Força no Meta <span class="help-inline" title="Média de vitórias esperada enfrentando os decks mais populares deste filtro (EV ponderado)">?</span></h2>
+            <p class="card-desc">Recalculado na hora conforme o filtro do topo. Clique em qualquer coluna para ordenar.</p>
           </div>
           <div class="controls-row">
-            <input type="search" id="overview-search" class="input" placeholder="Buscar líder ou código…" />
+            <span class="filter-chip-active" id="ranking-filter-pill">Todos</span>
+            <input type="search" id="overview-search" class="input" placeholder="Buscar líder…" />
             <label class="toggle-chip">
               <input type="checkbox" id="show-s1-only-overview" />
-              <span>Mostrar sem matchup (N/D)</span>
+              <span>Mostrar sem confrontos</span>
             </label>
           </div>
         </div>
@@ -125,13 +120,12 @@
               <tr>
                 <th data-sort="rank">#</th>
                 <th data-sort="name">Líder</th>
-                <th data-sort="meta_share_pct" class="num">Meta Share (%)</th>
-                <th data-sort="top_cut" class="num" id="th-tops-label">Tops (n)</th>
-                <th data-sort="s2_overall_wr" class="num">WR Geral (S2)</th>
-                <th data-sort="ev_16" class="num sort-active">EV 16 (%)</th>
-                <th data-sort="ev_top8" class="num">EV Top 8 (%)</th>
-                <th data-sort="ev_played" class="num">EV Partic. (%)</th>
-                <th>Status</th>
+                <th data-sort="meta_share_pct" class="num">Quanto aparece (%)</th>
+                <th data-sort="top_cut" class="num" id="th-tops-label">Tops</th>
+                <th data-sort="s2_overall_wr" class="num">Vitórias no geral</th>
+                <th data-sort="chance_all" class="num sort-active" title="Média de vitórias esperada enfrentando os decks mais populares deste filtro">Chance de Vitória (%)</th>
+                <th data-sort="chance_top8" class="num" title="Média de vitórias enfrentando apenas os 8 líderes mais presentes deste filtro">Vs Top 8 (%)</th>
+                <th>Destaque</th>
               </tr>
             </thead>
             <tbody id="ev-table-body"></tbody>
@@ -139,13 +133,14 @@
         </div>
       </article>
 
+      <!-- Torneios -->
       <article class="card" id="tournaments-card">
         <div class="card-header">
           <div>
-            <h2>Torneios Analisados (Egman Events)</h2>
-            <p class="card-desc">Clique no nome para abrir no Egman Events ou em <strong>Ver Listas</strong> para visualizar as decklists completas com imagens.</p>
+            <h2>Torneios incluídos neste filtro</h2>
+            <p class="card-desc">Clique em <strong>Ver Listas</strong> para abrir todas as decklists com imagens das cartas.</p>
           </div>
-          <a class="btn btn-primary" id="egman-all-link" href="https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18" target="_blank" rel="noopener">Abrir todos no Egman Events ↗</a>
+          <a class="btn btn-primary" id="egman-all-link" href="https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18" target="_blank" rel="noopener">Ver no Egman Events ↗</a>
         </div>
         <div class="table-scroll" style="max-height: 400px;">
           <table class="data-table" id="tournaments-table">
@@ -153,11 +148,11 @@
               <tr>
                 <th>Data</th>
                 <th>Torneio</th>
-                <th>Categoria</th>
+                <th>Tipo</th>
                 <th>Campeão</th>
                 <th class="num">Jogadores</th>
-                <th class="num">Decklists</th>
-                <th>Top Cut</th>
+                <th class="num">Listas</th>
+                <th>Decklists</th>
               </tr>
             </thead>
             <tbody id="tournaments-table-body"></tbody>
@@ -166,67 +161,53 @@
       </article>
     </section>
 
-    <!-- ABA 2: MATRIZ DE MATCHUPS -->
+    <!-- ABA 2: CONFRONTOS -->
     <section id="tab-matrix" class="tab-panel" role="tabpanel">
       <article class="card">
         <div class="card-header">
           <div>
-            <h2>Matriz de Matchups (Heatmap Interativo)</h2>
-            <p class="card-desc">Linha = Seu líder · Coluna = Oponente · Passe o mouse para ver Win Rate, <code>n</code>, V/D e split 1º/2º turno.</p>
+            <h2>Contra quem ganha e perde</h2>
+            <p class="card-desc">Linha = Seu líder · Coluna = Oponente · Passe o mouse em qualquer quadrado para ver os detalhes do confronto.</p>
           </div>
-          <div class="segmented" id="matrix-metric-toggle" role="group" aria-label="Métrica exibida na matriz">
-            <button type="button" data-metric="wr" class="active">Win Rate (%)</button>
+          <div class="segmented" id="matrix-metric-toggle" role="group" aria-label="Informação exibida">
+            <button type="button" data-metric="wr" class="active">Vitórias (%)</button>
             <button type="button" data-metric="split">1º / 2º Turno</button>
-            <button type="button" data-metric="games">Jogos (n)</button>
+            <button type="button" data-metric="games">Partidas</button>
           </div>
         </div>
 
         <div class="matrix-toolbar">
           <input type="search" id="matrix-search" class="input" placeholder="Buscar líder (filtra linhas e destaca colunas)…" />
-          <label class="select-wrap">
-            <span>Amostra mínima (<code>n</code>):</span>
-            <select id="matrix-min-n" class="input">
-              <option value="30" selected>n &lt; 30 (padrão)</option>
-              <option value="100">n &lt; 100</option>
-              <option value="250">n &lt; 250</option>
-              <option value="500">n &lt; 500</option>
-            </select>
-          </label>
-          <label class="select-wrap">
-            <span>Ação p/ baixa amostra:</span>
-            <select id="matrix-low-mode" class="input">
-              <option value="flag" selected>Sinalizar (alerta + opacidade)</option>
-              <option value="hide">Ocultar valor</option>
-            </select>
+          <label class="toggle-chip">
+            <input type="checkbox" id="matrix-hide-low" />
+            <span>Ocultar confrontos com poucos jogos</span>
           </label>
           <label class="toggle-chip">
             <input type="checkbox" id="matrix-show-nd" />
-            <span>Incluir ausentes da S2 (N/D)</span>
+            <span>Mostrar líderes sem confrontos</span>
           </label>
         </div>
 
         <div class="heatmap-legend">
-          <span class="leg-item"><i class="swatch sw-fav"></i>Favorável (≥ 55%)</span>
-          <span class="leg-item"><i class="swatch sw-even"></i>Equilibrado (45,1% – 54,9%)</span>
-          <span class="leg-item"><i class="swatch sw-unfav"></i>Desfavorável (≤ 45%)</span>
-          <span class="leg-item"><i class="swatch sw-nd"></i>N/D / Mirror</span>
-          <span class="leg-item"><span class="warn-pill">!</span> Baixa amostra (n &lt; limite)</span>
+          <span class="leg-item"><i class="swatch sw-fav"></i>Bom confronto (≥ 55%)</span>
+          <span class="leg-item"><i class="swatch sw-even"></i>Parecido (45% – 54%)</span>
+          <span class="leg-item"><i class="swatch sw-unfav"></i>Difícil (≤ 45%)</span>
+          <span class="leg-item"><i class="swatch sw-nd"></i>Espelho / Sem dados</span>
         </div>
 
         <div class="heatmap-scroll">
           <table class="heatmap-table" id="heatmap-table"></table>
         </div>
-        <p class="footnote" id="matrix-footnote"></p>
       </article>
     </section>
 
-    <!-- ABA 3: EXPLORADOR DE LÍDERES -->
+    <!-- ABA 3: GUIAS DE LÍDERES -->
     <section id="tab-explorer" class="tab-panel" role="tabpanel">
       <div class="explorer-layout">
         <aside class="card explorer-sidebar">
           <div class="sidebar-head">
-            <h2>Líderes</h2>
-            <input type="search" id="explorer-search" class="input" placeholder="Filtrar líder…" />
+            <h2>Escolha um líder</h2>
+            <input type="search" id="explorer-search" class="input" placeholder="Procurar líder…" />
           </div>
           <div class="leader-list" id="explorer-leader-list"></div>
         </aside>
@@ -235,81 +216,101 @@
       </div>
     </section>
 
-    <!-- ABA 4: SIMULADOR DE EV -->
+    <!-- ABA 4: SIMULADOR DE META LOCAL -->
     <section id="tab-simulator" class="tab-panel" role="tabpanel">
+      <div class="sim-intro">
+        <div>
+          <h2>Simulador de Meta Local</h2>
+          <p>Vai jogar na sua loja ou em um torneio diferente? Ajuste o quanto cada líder aparece por lá e descubra qual é a melhor escolha para o dia.</p>
+        </div>
+        <span class="filter-chip-active" id="sim-filter-pill">Base: Todos</span>
+      </div>
+
       <div class="sim-layout">
         <article class="card sim-controls-card">
           <div class="card-header">
             <div>
-              <h2>Configurar Meta Local (%)</h2>
-              <p class="card-desc">Ajuste o Meta Share esperado dos oponentes para recalcular o EV em tempo real.</p>
+              <h2>Quanto cada líder aparece por aí?</h2>
+              <p class="card-desc">Arraste as barrinhas ou digite o valor — o resultado atualiza na hora.</p>
             </div>
-            <div class="sim-sum-badge" id="sim-sum-badge">Soma: 100,0%</div>
+            <div class="sim-sum-badge" id="sim-sum-badge">Total: 100%</div>
           </div>
 
           <div class="sim-actions">
-            <button type="button" class="btn btn-primary" id="sim-reset-official">Resetar para Categoria Ativa</button>
-            <button type="button" class="btn" id="sim-preset-played">Usar % de Participações</button>
-            <button type="button" class="btn" id="sim-preset-top2">Foco Top 2</button>
-            <button type="button" class="btn" id="sim-normalize">Normalizar 100%</button>
+            <button type="button" class="btn btn-primary" id="sim-reset-official">↺ Resetar para o Meta Atual</button>
+            <button type="button" class="btn" id="sim-preset-top2">Só os 2 mais jogados</button>
+            <button type="button" class="btn" id="sim-normalize">Ajustar p/ 100%</button>
           </div>
 
           <div class="sim-toggles">
             <label class="toggle-chip">
               <input type="checkbox" id="sim-include-mirror" checked />
-              <span>Incluir mirror match (50,0%)</span>
+              <span>Contar partidas espelho (50%)</span>
             </label>
             <label class="toggle-chip">
               <input type="checkbox" id="sim-only-top8" />
-              <span>Mostrar apenas Top 8 sliders</span>
+              <span>Só os 8 mais jogados</span>
             </label>
           </div>
 
           <div class="sim-sliders" id="sim-sliders"></div>
         </article>
 
-        <article class="card sim-results-card">
-          <div class="card-header">
-            <div>
-              <h2>Ranking de EV Recalculado</h2>
-              <p class="card-desc">Comparado ao <code>EV_16</code> da categoria selecionada (coluna Δ).</p>
+        <div class="sim-right-col">
+          <!-- TOP 3 MELHORES ESCOLHAS -->
+          <article class="card sim-top3-card">
+            <div class="card-header" style="margin-bottom:12px">
+              <div>
+                <h2>Melhores escolhas para esse cenário</h2>
+                <p class="card-desc">Baseado exatamente nas barrinhas que você ajustou ao lado.</p>
+              </div>
             </div>
-          </div>
-          <div class="table-scroll">
-            <table class="data-table" id="sim-table">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Líder</th>
-                  <th class="num">EV Simulado</th>
-                  <th class="num">Δ vs Base</th>
-                  <th class="num">EV Base</th>
-                </tr>
-              </thead>
-              <tbody id="sim-table-body"></tbody>
-            </table>
-          </div>
-        </article>
+            <div class="top3-grid" id="sim-top3-grid"></div>
+          </article>
+
+          <article class="card sim-results-card">
+            <div class="card-header" style="margin-bottom:10px">
+              <div>
+                <h2>Ranking completo deste cenário</h2>
+                <p class="card-desc">Comparado ao meta atual do filtro selecionado.</p>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table" id="sim-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Líder</th>
+                    <th class="num">Chance</th>
+                    <th class="num">Diferença</th>
+                    <th class="num">No Meta Atual</th>
+                  </tr>
+                </thead>
+                <tbody id="sim-table-body"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
       </div>
     </section>
   </main>
 
   <footer class="footer">
     <div class="footer-inner">
-      <p><strong>Macauba TCG</strong> · <a href="https://www.instagram.com/macaubatcg/" target="_blank" rel="noopener">@macaubatcg</a> · Dados exclusivamente estatísticos de <a href="https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18" target="_blank" rel="noopener">Egman Events</a> e <a href="https://stats.tcgmatchmaking.com/matchups" target="_blank" rel="noopener">TCG Matchmaking</a>.</p>
+      <p><strong>Macauba TCG</strong> · <a href="https://www.instagram.com/macaubatcg/" target="_blank" rel="noopener">@macaubatcg</a> · Torneios via <a href="https://deckbuilder.egmanevents.com/optcg/tournaments?format=OP18" target="_blank" rel="noopener">Egman Events</a> · Confrontos via <a href="https://stats.tcgmatchmaking.com/matchups" target="_blank" rel="noopener">TCG Matchmaking</a>.</p>
       <p id="footer-updated"></p>
     </div>
   </footer>
 
-  <!-- Tooltip flutuante -->
+  <!-- Tooltip -->
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
 
-  <!-- Modal Visualizador de Torneio / Top Cut -->
+  <!-- Modal Torneio / Top Cut -->
   <div id="tournament-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="t-modal-title">
     <div class="modal modal-wide">
       <div class="modal-header">
         <div>
-          <h2 id="t-modal-title">Top Cut</h2>
+          <h2 id="t-modal-title">Listas do Torneio</h2>
           <p class="card-desc" id="t-modal-sub"></p>
         </div>
         <div style="display:flex;gap:8px;align-items:center">
@@ -321,7 +322,7 @@
     </div>
   </div>
 
-  <!-- Modal Visualizador Completo de Decklist -->
+  <!-- Modal Decklist Visual -->
   <div id="deck-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="d-modal-title">
     <div class="modal modal-xl">
       <div class="modal-header">
@@ -343,7 +344,7 @@
     </div>
   </div>
 
-  <!-- Lightbox de Zoom de Carta -->
+  <!-- Lightbox Zoom -->
   <div id="card-zoom-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Zoom da carta">
     <div class="zoom-box">
       <button type="button" class="icon-btn zoom-close" id="card-zoom-close" aria-label="Fechar zoom">×</button>
@@ -351,36 +352,31 @@
     </div>
   </div>
 
-  <!-- Modal de Ajuda -->
+  <!-- Modal de Ajuda (simples e direto) -->
   <div id="help-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
     <div class="modal">
       <div class="modal-header">
-        <h2 id="help-modal-title">Como ler os indicadores</h2>
+        <h2 id="help-modal-title">Guia rápido</h2>
         <button type="button" class="icon-btn" id="help-close" aria-label="Fechar">×</button>
       </div>
       <div class="modal-body">
         <div class="help-item">
-          <h3>EV Ponderado (Win Rate Esperado)</h3>
-          <p>Estima a taxa de vitória esperada de um líder contra a distribuição real da categoria selecionada:</p>
-          <code>EV(A) = Σ (MetaShare_Oponente_Egman × WR_A_vs_Oponente_TCGM)</code>
-          <p>Exibimos <strong>EV 16</strong> (líderes presentes em ambas as fontes, renormalizados a 100%), <strong>EV Top 8</strong> e <strong>EV Participações</strong> (quando há breakdown publicado no Egman Events).</p>
+          <h3>Chance de Vitória no Meta</h3>
+          <p>É a média de vitórias esperada de um líder enfrentando os decks que mais aparecem no filtro escolhido lá no topo (também chamada de <em>EV</em>). Acima de <strong>50%</strong> quer dizer que o deck sai em vantagem na média dos jogos.</p>
         </div>
         <div class="help-item">
-          <h3>Filtros por Categoria</h3>
+          <h3>Filtros do topo</h3>
           <ul>
-            <li><strong>Todos:</strong> consolida todos os eventos OP18 do Egman Events.</li>
-            <li><strong>Comunidade:</strong> eventos não oficiais (ex.: ChinoizeCup).</li>
-            <li><strong>Oficiais:</strong> Flagship Battle EX, Win-A-Box, Coliseum e Small Official Events.</li>
-            <li><strong>Regional:</strong> Regionals, Regional Finals, Treasure Cups, Championships e Osaka CS.</li>
-            <li><strong>Ranqueada:</strong> dados diretos do <code>stats.tcgmatchmaking.com</code> (<code>LW - Standard</code>).</li>
+            <li><strong>Todos:</strong> junta todos os torneios OP18.</li>
+            <li><strong>Comunidade:</strong> torneios semanais e online independentes.</li>
+            <li><strong>Oficiais:</strong> Flagship, Win-A-Box e outros eventos oficiais menores.</li>
+            <li><strong>Regional:</strong> Regionals, Treasure Cups e grandes campeonatos.</li>
+            <li><strong>Ranqueada:</strong> partidas online do simulador.</li>
           </ul>
         </div>
         <div class="help-item">
-          <h3>Amostra (<code>n</code>) e Imagens</h3>
-          <ul>
-            <li>Matchups com <code>n &lt; 30</code> e líderes com <code>&lt; 3</code> listas/TCs são sinalizados como <strong>amostra baixa</strong>.</li>
-            <li>Imagens carregadas de <code>img.egmanevents.com/optcg/</code> com <code>loading="lazy"</code> e fallback automático na paleta Macauba TCG caso alguma falhe.</li>
-          </ul>
+          <h3>Simulador de Meta Local</h3>
+          <p>Vai jogar num semanal onde todo mundo usa Buggy ou Luffy? Arraste as barrinhas com o que você espera encontrar lá e veja na hora as <strong>3 melhores escolhas para o dia</strong>.</p>
         </div>
       </div>
     </div>
