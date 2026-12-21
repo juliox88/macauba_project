@@ -700,7 +700,7 @@
             <td class="num">
               <div class="metric-stack">
                 <span class="metric-primary">${r.appearances}</span>
-                <span class="metric-sub">${fmtPct(r.meta_share)} do meta</span>
+                <span class="metric-sub">${fmtPct(r.meta_share)} de participação</span>
               </div>
             </td>
             <td class="num">${recordHtml}</td>
@@ -1424,7 +1424,7 @@ ${catalogList}`,
   function exportRankingCsv() {
     const summary = computeBreakdown(getActiveEditions());
     const rows = getSortedFilteredRows(summary.rows);
-    const header = ["Posicao", "Codigo", "Lider", "Cores", "Presencas", "Meta_%", "Vitorias", "Derrotas", "Taxa_Vitoria_%", "Vezes_no_Top", "Conversao_Top_%", "Titulos_1Lugar", "Podios_Top3"];
+    const header = ["Posicao", "Codigo", "Lider", "Cores", "Presencas", "Participacao_%", "Vitorias", "Derrotas", "Taxa_Vitoria_%", "Vezes_no_Top", "Conversao_Top_%", "Titulos_1Lugar", "Podios_Top3"];
     const lines = [header.join(",")];
     rows.forEach((r, idx) => {
       const cols = (r.colors || []).map((c) => OP_COLOR_PT[c] || c).join("/");
