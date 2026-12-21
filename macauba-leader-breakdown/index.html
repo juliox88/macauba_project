@@ -48,6 +48,9 @@
         <button class="tab-btn active" role="tab" aria-selected="true" data-tab="ranking">
           <span>🏆</span> Ranking dos Líderes
         </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="players">
+          <span>👤</span> Líderes por Jogador
+        </button>
         <button class="tab-btn" role="tab" aria-selected="false" data-tab="history">
           <span>📅</span> Histórico por Edição
         </button>
@@ -57,14 +60,12 @@
         </button>
       </nav>
 
-      <div class="edition-filter-bar" role="group" aria-label="Filtrar por edição ou formato">
+      <div class="edition-filter-bar" role="group" aria-label="Filtrar categoria de torneios">
         <span class="filter-label">Recorte:</span>
         <button type="button" class="scope-pill active" data-scope="all">Todos (22)</button>
-        <button type="button" class="scope-pill" data-scope="semanal">Semanais</button>
-        <button type="button" class="scope-pill" data-scope="especial">Especiais</button>
-        <select id="edition-select" class="edition-select" aria-label="Escolher edição específica">
-          <option value="all">Escolher edição específica…</option>
-        </select>
+        <button type="button" class="scope-pill" data-scope="regular" title="Edições numeradas (14ª a 39ª edição)">Torneios Regulares</button>
+        <button type="button" class="scope-pill" data-scope="simulador" title="Torneios online On The Line">Simulador</button>
+        <button type="button" class="scope-pill" data-scope="especial" title="Torneio Estrutural 01 e 3v3 1ª edição">Especiais</button>
       </div>
     </div>
   </header>
@@ -142,7 +143,49 @@
       </article>
     </section>
 
-    <!-- ABA 2: HISTÓRICO POR EDIÇÃO -->
+    <!-- ABA 2: LÍDERES MAIS JOGADOS POR JOGADOR -->
+    <section id="tab-players" class="tab-panel" role="tabpanel">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2>Líderes Mais Jogados por Jogador <span class="count-pill" id="players-count-pill">0 jogadores</span></h2>
+            <p class="card-desc">
+              Veja qual líder cada jogador mais levou ao Top Cut no recorte selecionado. Clique em um jogador para abrir o histórico completo dele ou em qualquer líder para ver os detalhes da carta.
+            </p>
+          </div>
+          <div class="controls-row">
+            <input type="search" id="player-search" class="input" placeholder="Buscar jogador ou líder (ex: Cassiel, Buggy)…" aria-label="Buscar jogador ou líder" />
+            <button type="button" class="btn-secondary" id="export-players-csv-btn" title="Baixar tabela de jogadores em planilha CSV">
+              ⬇ Exportar CSV
+            </button>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="data-table" id="player-table">
+            <thead>
+              <tr>
+                <th class="col-rank" data-psort="rank">#</th>
+                <th data-psort="name">Jogador</th>
+                <th data-psort="main_count">Líder Mais Jogado</th>
+                <th>Outros Líderes Usados</th>
+                <th class="num sort-active" data-psort="tops" title="Quantas vezes o jogador apareceu no Top Cut">Vezes no Top</th>
+                <th class="num" data-psort="wins" title="Soma de vitórias e derrotas nos Top Cuts">Vitórias / Derrotas</th>
+                <th class="num" data-psort="win_rate" title="Taxa de vitória nos Top Cuts">Taxa de Vitória (%)</th>
+                <th class="num" data-psort="titles" title="Títulos de 1º lugar (e pódios Top 3)">Títulos (1º)</th>
+              </tr>
+            </thead>
+            <tbody id="player-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="table-footnote">
+          <span>💡 Os dados por jogador consideram todas as aparições com nome + líder publicadas nos Top Cuts oficiais do <code>@macaubatcg</code> (apelidos iguais como <em>Ozorio/Lucas Ozório</em> e <em>Felipe/Maciota</em> são unificados automaticamente).</span>
+        </div>
+      </article>
+    </section>
+
+    <!-- ABA 3: HISTÓRICO POR EDIÇÃO -->
     <section id="tab-history" class="tab-panel" role="tabpanel">
       <div class="section-toolbar">
         <div>
@@ -151,7 +194,8 @@
         </div>
         <div class="history-filter-pills" role="group" aria-label="Filtrar histórico">
           <button type="button" class="hist-pill active" data-hfilter="all">Todos (<span id="hist-all-count">22</span>)</button>
-          <button type="button" class="hist-pill" data-hfilter="semanal">Semanais (<span id="hist-semanal-count">0</span>)</button>
+          <button type="button" class="hist-pill" data-hfilter="regular">Torneios Regulares (<span id="hist-regular-count">0</span>)</button>
+          <button type="button" class="hist-pill" data-hfilter="simulador">Simulador (<span id="hist-simulador-count">0</span>)</button>
           <button type="button" class="hist-pill" data-hfilter="especial">Especiais (<span id="hist-especial-count">0</span>)</button>
         </div>
       </div>
@@ -284,8 +328,9 @@
               <label class="field">
                 <span>Categoria</span>
                 <select id="ed-type" class="input">
-                  <option value="semanal">Semanal</option>
-                  <option value="especial">Especial (On The Line / Estrutural / 3v3)</option>
+                  <option value="regular">Torneio Regular (Edição X)</option>
+                  <option value="simulador">Simulador (On The Line)</option>
+                  <option value="especial">Especial (Estrutural / 3v3)</option>
                 </select>
               </label>
               <label class="field" style="grid-column: span 2;">

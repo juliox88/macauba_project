@@ -131,7 +131,7 @@ $CatalogLines
         edition_number  = $null
         label           = $label
         title           = "$label — Macaúba TCG"
-        type            = "semanal"
+        type            = "regular"
         date            = [string]$parsed.date
         format          = [string]$parsed.format
         players         = [int]$parsed.players

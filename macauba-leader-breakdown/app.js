@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const STORAGE_KEY_DATA = "macauba_lb_custom_data_v2";
+  const STORAGE_KEY_DATA = "macauba_lb_custom_data_v3";
   const STORAGE_KEY_GEMINI = "macauba_lb_gemini_key_v1";
 
   const OP_COLOR_HEX = {
@@ -31,13 +31,16 @@
     hasLocalChanges: false,
 
     activeTab: "ranking",
-    scope: "all", // 'all' | 'semanal' | 'especial' | edition.id
+    scope: "all", // 'all' | 'regular' | 'simulador' | 'especial' | edition.id
     colorFilter: "all",
     searchQuery: "",
     onlyTop: false,
     sortKey: "tops",
     sortDir: "desc",
-    historyFilter: "all", // 'all' | 'semanal' | 'especial'
+    playerSearch: "",
+    playerSortKey: "tops",
+    playerSortDir: "desc",
+    historyFilter: "all", // 'all' | 'regular' | 'simulador' | 'especial'
 
     uploadedFiles: [],
     toastTimer: null,
@@ -216,13 +219,129 @@
     return bestScore >= 8 ? bestCode : raw.toUpperCase();
   }
 
+  // ========== PLAYER NORMALIZATION & AGGREGATION ==========
+  const PLAYER_ALIASES = {
+    "ozorio": "Ozório",
+    "lucas ozorio": "Ozório",
+    "maciota": "Felipe Maciota",
+    "felipe maciota": "Felipe Maciota",
+    "f maciota": "Felipe Maciota",
+    "felipe": "Felipe Maciota",
+    "julio": "Júlio",
+    "bruno maciel": "Bruno Maciel",
+    "maciel": "Bruno Maciel",
+    "philipe peixe love": "Philipe Peixe Love",
+    "philipe": "Philipe Peixe Love",
+    "phillipe": "Philipe Peixe Love",
+    "alex blackall": "Alex BlackAll",
+    "afio": "Áfio",
+    "pv": "PV",
+    "pa": "PA",
+    "jp": "JP",
+  };
+
+  function canonicalPlayerName(raw) {
+    const cleaned = String(raw || "")
+      .replace(/\s*\([^)]*\)\s*$/, "")
+      .trim();
+    if (!cleaned) return "Jogador";
+    const key = norm(cleaned);
+    return PLAYER_ALIASES[key] || cleaned;
+  }
+
   // ========== DATA AGGREGATION ENGINE ==========
   function getActiveEditions() {
     const all = state.data?.editions || [];
     if (state.scope === "all") return all;
-    if (state.scope === "semanal") return all.filter((e) => e.type === "semanal");
-    if (state.scope === "especial") return all.filter((e) => e.type === "especial");
+    if (["regular", "simulador", "especial"].includes(state.scope)) {
+      return all.filter((e) => e.type === state.scope);
+    }
     return all.filter((e) => e.id === state.scope);
+  }
+
+  function computePlayerBreakdown(editions) {
+    const map = new Map();
+
+    for (const ed of editions) {
+      for (const s of ed.standings || []) {
+        const playerName = canonicalPlayerName(s.player);
+        const code = String(s.leader || "").toUpperCase().trim();
+        if (!code) continue;
+
+        if (!map.has(playerName)) {
+          map.set(playerName, {
+            name: playerName,
+            tops: 0,
+            wins: 0,
+            losses: 0,
+            ties: 0,
+            games: 0,
+            win_rate: null,
+            titles: 0,
+            podiums: 0,
+            leaderMap: new Map(),
+            logs: [],
+          });
+        }
+        const p = map.get(playerName);
+        const w = Number(s.wins || 0);
+        const l = Number(s.losses || 0);
+        const t = Number(s.ties || 0);
+        const isTop = s.is_top !== false;
+        const isTitle = Number(s.place) === 1;
+        const isPodium = Number(s.place) >= 1 && Number(s.place) <= 3;
+
+        if (isTop) p.tops += 1;
+        p.wins += w;
+        p.losses += l;
+        p.ties += t;
+        p.games += w + l + t;
+        if (isTitle) p.titles += 1;
+        if (isPodium) p.podiums += 1;
+
+        if (!p.leaderMap.has(code)) {
+          const info = getLeaderInfo(code);
+          p.leaderMap.set(code, {
+            code,
+            name: info.name,
+            colors: info.colors || [],
+            count: 0,
+            wins: 0,
+            losses: 0,
+            titles: 0,
+          });
+        }
+        const lp = p.leaderMap.get(code);
+        lp.count += 1;
+        lp.wins += w;
+        lp.losses += l;
+        if (isTitle) lp.titles += 1;
+
+        p.logs.push({
+          editionId: ed.id,
+          label: ed.label,
+          date: ed.date,
+          format: ed.format,
+          place: s.place,
+          leader: code,
+          wins: w,
+          losses: l,
+          rawPlayer: s.player,
+        });
+      }
+    }
+
+    return Array.from(map.values()).map((p) => {
+      const denom = p.wins + p.losses + p.ties;
+      p.win_rate = denom > 0 ? (p.wins / denom) * 100 : null;
+      p.leadersList = Array.from(p.leaderMap.values()).sort(
+        (a, b) => b.count - a.count || b.titles - a.titles || b.wins - a.wins || a.name.localeCompare(b.name, "pt-BR")
+      );
+      p.mainLeader = p.leadersList[0] || null;
+      p.otherLeaders = p.leadersList.slice(1);
+      p.uniqueLeaders = p.leadersList.length;
+      return p;
+    });
   }
 
   function computeBreakdown(editions) {
@@ -346,29 +465,22 @@
     };
   }
 
-  // ========== RENDER: TOPBAR & SELECTORS ==========
+  // ========== RENDER: TOPBAR & COUNTS ==========
   function populateEditionSelect() {
-    const sel = document.getElementById("edition-select");
-    const prev = state.scope;
     const editions = state.data?.editions || [];
-    sel.innerHTML = `<option value="all">Escolher edição específica…</option>`;
 
-    editions.forEach((ed) => {
-      const opt = document.createElement("option");
-      opt.value = ed.id;
-      const suffix = ed.has_leader_data === false ? " · sem tabela" : ` (${ed.players} jog.)`;
-      opt.textContent = `${ed.label} · ${fmtDateBR(ed.date)}${suffix}`;
-      sel.appendChild(opt);
-    });
-
-    if (editions.some((e) => e.id === prev)) {
-      sel.value = prev;
-    } else {
-      sel.value = "all";
-    }
+    const regCount = editions.filter((e) => e.type === "regular").length;
+    const simCount = editions.filter((e) => e.type === "simulador").length;
+    const espCount = editions.filter((e) => e.type === "especial").length;
 
     const allPill = document.querySelector('.scope-pill[data-scope="all"]');
     if (allPill) allPill.textContent = `Todos (${editions.length})`;
+    const regPill = document.querySelector('.scope-pill[data-scope="regular"]');
+    if (regPill) regPill.textContent = `Torneios Regulares (${regCount})`;
+    const simPill = document.querySelector('.scope-pill[data-scope="simulador"]');
+    if (simPill) simPill.textContent = `Simulador (${simCount})`;
+    const espPill = document.querySelector('.scope-pill[data-scope="especial"]');
+    if (espPill) espPill.textContent = `Especiais (${espCount})`;
 
     const incompleteCount = editions.filter((e) => e.has_leader_data === false).length;
     const badge = document.getElementById("pending-count-badge");
@@ -376,12 +488,9 @@
     badge.classList.toggle("hidden", incompleteCount === 0);
 
     document.getElementById("hist-all-count").textContent = String(editions.length);
-    document.getElementById("hist-semanal-count").textContent = String(
-      editions.filter((e) => e.type === "semanal").length
-    );
-    document.getElementById("hist-especial-count").textContent = String(
-      editions.filter((e) => e.type === "especial").length
-    );
+    document.getElementById("hist-regular-count").textContent = String(regCount);
+    document.getElementById("hist-simulador-count").textContent = String(simCount);
+    document.getElementById("hist-especial-count").textContent = String(espCount);
 
     document.getElementById("local-changes-banner").classList.toggle("hidden", !state.hasLocalChanges);
 
@@ -439,11 +548,13 @@
 
     const scopeText = isSingle
       ? `${summary.editions[0].label} · ${summary.editions[0].format || "Suíço"}`
-      : state.scope === "semanal"
-        ? `Edições semanais (${editionsWithData} com tabela)`
-        : state.scope === "especial"
-          ? "On The Line 01/02 · Estrutural 01 · 3v3 1ª"
-          : `${editionsWithData} com tabela de líderes (de ${totalEditions} posts)`;
+      : state.scope === "regular"
+        ? `Torneios regulares 14ª–39ª (${editionsWithData} com tabela)`
+        : state.scope === "simulador"
+          ? "Simulador · On The Line 01 e 02"
+          : state.scope === "especial"
+            ? "Torneio Estrutural 01 · 3v3 1ª edição"
+            : `${editionsWithData} com tabela de líderes (de ${totalEditions} posts)`;
 
     grid.innerHTML = `
       <div class="kpi-card kpi-ocean">
@@ -724,12 +835,292 @@
     });
   }
 
+  // ========== RENDER: LÍDERES MAIS JOGADOS POR JOGADOR ==========
+  function getSortedFilteredPlayers(players) {
+    let list = [...players];
+    if (state.playerSearch.trim()) {
+      const q = norm(state.playerSearch);
+      list = list.filter((p) => {
+        const hay = norm(
+          `${p.name} ${p.leadersList.map((l) => `${l.name} ${l.code}`).join(" ")}`
+        );
+        return hay.includes(q);
+      });
+    }
+
+    const dir = state.playerSortDir === "asc" ? 1 : -1;
+    list.sort((a, b) => {
+      let va, vb;
+      switch (state.playerSortKey) {
+        case "name":
+          return dir * a.name.localeCompare(b.name, "pt-BR");
+        case "main_count":
+          va = a.mainLeader?.count || 0;
+          vb = b.mainLeader?.count || 0;
+          break;
+        case "wins":
+          va = a.wins;
+          vb = b.wins;
+          break;
+        case "win_rate":
+          va = a.win_rate === null ? -1 : a.win_rate;
+          vb = b.win_rate === null ? -1 : b.win_rate;
+          break;
+        case "titles":
+          va = a.titles * 100 + a.podiums;
+          vb = b.titles * 100 + b.podiums;
+          break;
+        case "tops":
+        case "rank":
+        default:
+          va = a.tops;
+          vb = b.tops;
+          break;
+      }
+      if (va !== vb) return dir * (va - vb);
+      return b.tops - a.tops || b.titles - a.titles || b.wins - a.wins || a.name.localeCompare(b.name, "pt-BR");
+    });
+
+    return list;
+  }
+
+  function renderPlayersView() {
+    const tbody = document.getElementById("player-tbody");
+    if (!tbody) return;
+    const allPlayers = computePlayerBreakdown(getActiveEditions());
+    const rows = getSortedFilteredPlayers(allPlayers);
+
+    document.getElementById("players-count-pill").textContent =
+      `${rows.length} ${rows.length === 1 ? "jogador" : "jogadores"}`;
+
+    document.querySelectorAll("#player-table thead th[data-psort]").forEach((th) => {
+      const active = th.dataset.psort === state.playerSortKey;
+      th.classList.toggle("sort-active", active);
+      th.classList.toggle("sort-asc", active && state.playerSortDir === "asc");
+    });
+
+    if (!rows.length) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="8" style="text-align:center; padding: 32px; color: var(--text-muted);">
+            Nenhum jogador encontrado neste recorte.
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    tbody.innerHTML = rows
+      .map((p, idx) => {
+        const rank = idx + 1;
+        const rankCls = rank === 1 ? "rank-1" : rank === 2 ? "rank-2" : rank === 3 ? "rank-3" : "";
+        const rankLabel = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : rank;
+
+        const m = p.mainLeader;
+        const mainHtml = m
+          ? `<div class="leader-cell">
+               ${leaderAvatarHtml(m.code, "ldr-avatar-sm")}
+               <div class="leader-meta">
+                 <div class="leader-name">${esc(m.name)} <span class="count-pill">${m.count}×</span></div>
+                 <div class="leader-sub">
+                   ${colorDotsHtml(m.colors)}
+                   <span class="code-pill">${esc(m.code)}</span>
+                   <span>${m.wins}V - ${m.losses}D</span>
+                 </div>
+               </div>
+             </div>`
+          : "—";
+
+        const othersHtml = p.otherLeaders.length
+          ? `<div class="other-leaders-wrap">
+               ${p.otherLeaders
+                 .map(
+                   (l) => `
+                   <span class="mini-ldr-chip" data-chip-leader="${esc(l.code)}" title="${esc(l.name)} (${esc(l.code)}) · ${l.count}× no Top (${l.wins}V-${l.losses}D)">
+                     ${leaderAvatarHtml(l.code, "ldr-avatar-xs")}
+                     <span>${esc(l.name)} <strong>(${l.count}×)</strong></span>
+                   </span>`
+                 )
+                 .join("")}
+             </div>`
+          : `<span class="wr-nd">Só jogou com o principal</span>`;
+
+        const wrCls =
+          p.win_rate === null ? "wr-nd" : p.win_rate >= 65 ? "wr-high" : p.win_rate >= 50 ? "wr-mid" : "wr-low";
+        const wrBarColor =
+          p.win_rate === null ? "transparent" : p.win_rate >= 65 ? "#22c55e" : p.win_rate >= 50 ? "#f59e0b" : "#ef4444";
+
+        const titlesHtml =
+          p.titles > 0
+            ? `<div class="metric-stack">
+                 <span class="trophy-pill">🏆 ${p.titles}</span>
+                 <span class="metric-sub">${p.podiums} ${p.podiums === 1 ? "pódio" : "pódios"}</span>
+               </div>`
+            : p.podiums > 0
+              ? `<div class="metric-stack">
+                   <span class="trophy-pill zero">0</span>
+                   <span class="metric-sub">${p.podiums} ${p.podiums === 1 ? "pódio" : "pódios"}</span>
+                 </div>`
+              : `<span class="trophy-pill zero">0</span>`;
+
+        return `
+          <tr data-player-name="${esc(p.name)}" title="Clique para ver o histórico de ${esc(p.name)}">
+            <td><span class="rank-badge ${rankCls}">${rankLabel}</span></td>
+            <td>
+              <div class="player-name-cell">
+                <span class="player-name-main">${esc(p.name)}</span>
+                <span class="player-name-sub">${p.uniqueLeaders} ${p.uniqueLeaders === 1 ? "líder usado" : "líderes diferentes"}</span>
+              </div>
+            </td>
+            <td>${mainHtml}</td>
+            <td>${othersHtml}</td>
+            <td class="num"><span class="top-pill">${p.tops}</span></td>
+            <td class="num">
+              <span class="record-pill"><span class="rec-w">${p.wins}V</span><span class="rec-sep">/</span><span class="rec-l">${p.losses}D</span></span>
+            </td>
+            <td class="num">
+              <div class="wr-wrap">
+                <span class="wr-val ${wrCls}">${fmtPct(p.win_rate)}</span>
+                <div class="mini-bar"><div class="mini-bar-fill" style="width:${Math.min(100, Math.round(p.win_rate || 0))}%; background:${wrBarColor}"></div></div>
+              </div>
+            </td>
+            <td class="num">${titlesHtml}</td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    tbody.querySelectorAll("[data-chip-leader]").forEach((chip) => {
+      chip.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openLeaderModal(chip.dataset.chipLeader);
+      });
+    });
+
+    tbody.querySelectorAll("tr[data-player-name]").forEach((tr) => {
+      tr.addEventListener("click", () => openPlayerModal(tr.dataset.playerName));
+    });
+  }
+
+  function openPlayerModal(playerName) {
+    const list = computePlayerBreakdown(getActiveEditions());
+    const p =
+      list.find((x) => x.name === playerName) ||
+      computePlayerBreakdown(state.data.editions).find((x) => x.name === playerName);
+    if (!p) return;
+
+    const body = document.getElementById("leader-modal-body");
+
+    const leadersSummaryHtml = p.leadersList
+      .map(
+        (l) => `
+        <div class="modal-ed-item" style="cursor:pointer" data-modal-open-leader="${esc(l.code)}">
+          <div class="leader-cell">
+            ${leaderAvatarHtml(l.code, "ldr-avatar-sm")}
+            <div>
+              <strong>${esc(l.name)}</strong> <span class="code-pill">${esc(l.code)}</span>
+              <div style="font-size:12px; color:var(--text-muted)">${colorDotsHtml(l.colors)} Placar: ${l.wins}V - ${l.losses}D${l.titles ? ` · 🏆 ${l.titles} ${l.titles === 1 ? "título" : "títulos"}` : ""}</div>
+            </div>
+          </div>
+          <span class="count-pill">${l.count}× no Top</span>
+        </div>`
+      )
+      .join("");
+
+    const logsHtml = p.logs
+      .map((log) => {
+        const info = getLeaderInfo(log.leader);
+        const badge = log.place === 1 ? "🏆 1º" : log.place === 2 ? "🥈 2º" : log.place === 3 ? "🥉 3º" : `${log.place}º`;
+        return `
+          <div class="modal-ed-item">
+            <div>
+              <strong>${esc(log.label)}</strong>
+              <span style="color:var(--text-muted); font-size:12px"> · ${fmtDateBR(log.date)}</span>
+              <div style="font-size:12.5px; margin-top:3px">
+                <strong>${badge}</strong> · ${colorDotsHtml(info.colors)} ${esc(info.name)} <span class="code-pill">${esc(log.leader)}</span>
+              </div>
+            </div>
+            <span class="record-pill"><span class="rec-w">${log.wins}V</span><span class="rec-sep">/</span><span class="rec-l">${log.losses}D</span></span>
+          </div>`;
+      })
+      .join("");
+
+    body.innerHTML = `
+      <div class="modal-leader-hero">
+        ${p.mainLeader ? leaderAvatarHtml(p.mainLeader.code, "ldr-avatar-lg") : ""}
+        <div>
+          <h2 id="leader-modal-title" style="margin:0 0 6px">👤 ${esc(p.name)}</h2>
+          <p class="card-desc" style="margin:0">
+            Líder principal: <strong>${esc(p.mainLeader?.name || "—")}</strong> (${p.mainLeader?.count || 0}×) · Usou <strong>${p.uniqueLeaders}</strong> ${p.uniqueLeaders === 1 ? "líder" : "líderes diferentes"} no recorte selecionado.
+          </p>
+        </div>
+      </div>
+
+      <div class="modal-kpi-strip">
+        <div class="modal-kpi">
+          <div class="modal-kpi-lbl">Vezes no Top</div>
+          <div class="modal-kpi-val" style="color:#8fd0f5">${p.tops}</div>
+        </div>
+        <div class="modal-kpi">
+          <div class="modal-kpi-lbl">Placar</div>
+          <div class="modal-kpi-val">${p.wins}V-${p.losses}D</div>
+        </div>
+        <div class="modal-kpi">
+          <div class="modal-kpi-lbl">Taxa de Vitória</div>
+          <div class="modal-kpi-val" style="color:${p.win_rate >= 60 ? "#4ade80" : "var(--gold-bright)"}">${fmtPct(p.win_rate)}</div>
+        </div>
+        <div class="modal-kpi">
+          <div class="modal-kpi-lbl">Títulos (1º)</div>
+          <div class="modal-kpi-val">🏆 ${p.titles}</div>
+        </div>
+      </div>
+
+      <h3 style="margin:0 0 8px; font-size:15px">Líderes mais jogados</h3>
+      <div class="modal-ed-list" style="margin-bottom:16px">${leadersSummaryHtml}</div>
+
+      <h3 style="margin:0 0 8px; font-size:15px">Histórico de Top Cuts</h3>
+      <div class="modal-ed-list">${logsHtml}</div>
+    `;
+
+    body.querySelectorAll("[data-modal-open-leader]").forEach((el) => {
+      el.addEventListener("click", () => openLeaderModal(el.dataset.modalOpenLeader));
+    });
+
+    document.getElementById("leader-modal").classList.remove("hidden");
+  }
+
+  function exportPlayersCsv() {
+    const rows = getSortedFilteredPlayers(computePlayerBreakdown(getActiveEditions()));
+    const header = ["Posicao", "Jogador", "Lider_Mais_Jogado", "Codigo_Principal", "Vezes_Principal", "Outros_Lideres", "Vezes_no_Top", "Vitorias", "Derrotas", "Taxa_Vitoria_%", "Titulos_1Lugar", "Podios_Top3"];
+    const lines = [header.join(",")];
+    rows.forEach((p, idx) => {
+      const others = p.otherLeaders.map((l) => `${l.name} (${l.code}) ${l.count}x`).join(" | ");
+      lines.push([
+        idx + 1,
+        `"${p.name.replace(/"/g, '""')}"`,
+        `"${(p.mainLeader?.name || "").replace(/"/g, '""')}"`,
+        p.mainLeader?.code || "",
+        p.mainLeader?.count || 0,
+        `"${others.replace(/"/g, '""')}"`,
+        p.tops,
+        p.wins,
+        p.losses,
+        p.win_rate !== null ? p.win_rate.toFixed(1) : "",
+        p.titles,
+        p.podiums,
+      ].join(","));
+    });
+    downloadFile("macauba_lideres_por_jogador.csv", "\uFEFF" + lines.join("\n"), "text/csv;charset=utf-8");
+    showToast("Planilha CSV de líderes por jogador baixada!");
+  }
+
   // ========== RENDER: HISTÓRICO POR EDIÇÃO ==========
   function renderHistory() {
     const container = document.getElementById("history-list");
     let list = [...(state.data?.editions || [])];
-    if (state.historyFilter === "semanal") list = list.filter((e) => e.type === "semanal");
-    if (state.historyFilter === "especial") list = list.filter((e) => e.type === "especial");
+    if (["regular", "simulador", "especial"].includes(state.historyFilter)) {
+      list = list.filter((e) => e.type === state.historyFilter);
+    }
 
     const cardsHtml = list.map((ed) => {
       const hasData = ed.has_leader_data !== false && ((ed.standings || []).length > 0 || Object.keys(ed.meta_breakdown || {}).length > 0);
@@ -843,7 +1234,7 @@
           <div class="ed-card-head">
             <div>
               <div class="ed-title-row">
-                <span class="ed-badge ${ed.type === "especial" ? "online" : ""}">${esc(ed.label)}</span>
+                <span class="ed-badge ${ed.type === "simulador" ? "simulador" : ed.type === "especial" ? "especial" : ""}">${esc(ed.label)}</span>
                 <h3 class="ed-card-title">${esc(ed.title)}</h3>
               </div>
               <div class="ed-meta-chips">
@@ -1051,7 +1442,7 @@
     document.getElementById("ed-date").value = ed.date || "";
     document.getElementById("ed-format").value = ed.has_leader_data === false ? "" : (ed.format || "");
     document.getElementById("ed-players").value = ed.players || "";
-    document.getElementById("ed-type").value = ed.type === "especial" ? "especial" : "semanal";
+    document.getElementById("ed-type").value = ["regular", "simulador", "especial"].includes(ed.type) ? ed.type : "regular";
     document.getElementById("ed-ig-url").value = ed.instagram_url || "";
 
     document.getElementById("standing-rows").innerHTML = "";
@@ -1381,7 +1772,7 @@ ${catalogList}`,
     const metaSum = Object.values(meta_breakdown).reduce((a, b) => a + b, 0);
     const players = Number(document.getElementById("ed-players").value) || Math.max(metaSum, standings.length);
     const edNumMatch = label.match(/(\d+)/);
-    const edNum = type === "semanal" && edNumMatch ? Number(edNumMatch[1]) : null;
+    const edNum = type === "regular" && edNumMatch ? Number(edNumMatch[1]) : null;
     const id = editingId || `custom-${norm(label).replace(/\s+/g, "-")}`;
 
     const newEd = {
@@ -1479,7 +1870,7 @@ ${catalogList}`,
           `"${ed.label}"`,
           ed.date || "",
           `"${ed.format || ""}"`,
-          ed.type || "semanal",
+          ed.type || "regular",
           ed.players || "",
           `"${ed.instagram_url || ""}"`,
           code,
@@ -1524,7 +1915,7 @@ ${catalogList}`,
               id: `csv-${norm(key).replace(/\s+/g, "-")}`,
               label: key,
               title: `${key} — Macaúba TCG`,
-              type: obj.tipo || "semanal",
+              type: obj.tipo || "regular",
               date: obj.data || "",
               format: obj.formato || "Suíço",
               players: Number(obj.inscritos_edicao) || 0,
@@ -1581,9 +1972,8 @@ ${catalogList}`,
     document.querySelectorAll(".scope-pill").forEach((p) => {
       p.classList.toggle("active", p.dataset.scope === newScope);
     });
-    const sel = document.getElementById("edition-select");
-    sel.value = ["all", "semanal", "especial"].includes(newScope) ? "all" : newScope;
     renderRankingView();
+    renderPlayersView();
   }
 
   function renderRankingView() {
@@ -1596,6 +1986,7 @@ ${catalogList}`,
   function renderAll() {
     populateEditionSelect();
     renderRankingView();
+    renderPlayersView();
     renderHistory();
     renderPendingQuickChips();
   }
@@ -1609,14 +2000,30 @@ ${catalogList}`,
       pill.addEventListener("click", () => setScope(pill.dataset.scope));
     });
 
-    document.getElementById("edition-select").addEventListener("change", (e) => {
-      setScope(e.target.value || "all");
-    });
-
     document.getElementById("leader-search").addEventListener("input", (e) => {
       state.searchQuery = e.target.value;
       renderRankingView();
     });
+
+    document.getElementById("player-search").addEventListener("input", (e) => {
+      state.playerSearch = e.target.value;
+      renderPlayersView();
+    });
+
+    document.querySelectorAll("#player-table thead th[data-psort]").forEach((th) => {
+      th.addEventListener("click", () => {
+        const key = th.dataset.psort;
+        if (state.playerSortKey === key) {
+          state.playerSortDir = state.playerSortDir === "desc" ? "asc" : "desc";
+        } else {
+          state.playerSortKey = key;
+          state.playerSortDir = key === "name" ? "asc" : "desc";
+        }
+        renderPlayersView();
+      });
+    });
+
+    document.getElementById("export-players-csv-btn").addEventListener("click", exportPlayersCsv);
 
     document.querySelectorAll(".color-chip").forEach((chip) => {
       chip.addEventListener("click", () => {
