@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Macaúba TCG — Leader Breakdown dos Torneios</title>
+  <meta name="description" content="Leader Breakdown oficial dos torneios do Macaúba TCG (Fortaleza, CE) com base nos posts oficiais do @macaubatcg no Instagram: ranking de líderes, taxa de vitória, vezes no Top, títulos e histórico por edição." />
+  <meta name="theme-color" content="#110D0A" />
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/macauba-logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Cabeçalho fixo + Navegação + Filtro de Edição -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img class="brand-logo" src="assets/macauba-logo.png" alt="Logo Macaúba TCG" width="46" height="46" />
+        <div>
+          <h1 class="brand-title">
+            <span>Macaúba TCG</span>
+            <span class="brand-sep">/</span>
+            <span class="brand-title-sub">Leader Breakdown</span>
+            <span class="badge-edition">22 Torneios Oficiais</span>
+          </h1>
+          <p class="brand-sub" id="header-subtitle">Base exclusiva dos posts oficiais do @macaubatcg no Instagram · Fortaleza, CE</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <a class="pill-link ig-link" href="https://www.instagram.com/macaubatcg/" target="_blank" rel="noopener" title="Perfil oficial @macaubatcg no Instagram">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+            <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+            <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+          </svg>
+          <span>@macaubatcg</span>
+        </a>
+        <button class="icon-btn" id="help-btn" type="button" title="Como ler e atualizar os dados" aria-label="Ajuda">?</button>
+      </div>
+    </div>
+
+    <div class="nav-row">
+      <nav class="tabs" role="tablist" aria-label="Seções do Leader Breakdown">
+        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="ranking">
+          <span>🏆</span> Ranking dos Líderes
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="history">
+          <span>📅</span> Histórico por Edição
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="importer">
+          <span>📷</span> Importar Reports
+          <span class="tab-badge hidden" id="pending-count-badge">0</span>
+        </button>
+      </nav>
+
+      <div class="edition-filter-bar" role="group" aria-label="Filtrar por edição ou formato">
+        <span class="filter-label">Recorte:</span>
+        <button type="button" class="scope-pill active" data-scope="all">Todos (22)</button>
+        <button type="button" class="scope-pill" data-scope="semanal">Semanais</button>
+        <button type="button" class="scope-pill" data-scope="especial">Especiais</button>
+        <select id="edition-select" class="edition-select" aria-label="Escolher edição específica">
+          <option value="all">Escolher edição específica…</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Banner de aviso caso haja alterações salvas localmente -->
+    <div id="local-changes-banner" class="info-banner hidden" role="status">
+      <div class="info-banner-text">
+        <span class="pulse-dot"></span>
+        <span>Você possui edições adicionadas/editadas neste navegador. Exporte o JSON na aba <strong>Importar Reports</strong> para salvar permanentemente no projeto.</span>
+      </div>
+      <button type="button" class="btn-ghost-sm" id="banner-export-btn">Exportar JSON</button>
+    </div>
+
+    <!-- ABA 1: VISÃO GERAL + RANKING -->
+    <section id="tab-ranking" class="tab-panel active" role="tabpanel">
+      <section class="kpi-grid" id="kpi-grid" aria-label="Resumo geral dos torneios"></section>
+
+      <!-- Barra de Destaque da Edição Selecionada (quando filtra 1 edição específica) -->
+      <section id="single-edition-strip" class="edition-strip hidden"></section>
+
+      <!-- TABELA DE RANKING DOS LÍDERES (LEADER BREAKDOWN) -->
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2>Ranking dos Líderes <span class="count-pill" id="ranking-count-pill">0 líderes</span></h2>
+            <p class="card-desc" id="ranking-desc">
+              Clique em qualquer coluna para ordenar ou clique em um líder para ver em quais edições ele brilhou.
+            </p>
+          </div>
+          <div class="controls-row">
+            <input type="search" id="leader-search" class="input" placeholder="Buscar líder ou código (ex: Buggy, Nami, OP15)…" aria-label="Buscar líder" />
+            <button type="button" class="btn-secondary" id="export-ranking-csv-btn" title="Baixar ranking atual em planilha CSV">
+              ⬇ Exportar CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Filtros por Cor One Piece -->
+        <div class="color-filter-bar" id="color-filter-bar" role="group" aria-label="Filtrar por cor do líder">
+          <span class="filter-label">Cor:</span>
+          <button type="button" class="color-chip active" data-color="all">Todas</button>
+          <button type="button" class="color-chip" data-color="Red"><span class="dot dot-Red"></span>Vermelho</button>
+          <button type="button" class="color-chip" data-color="Green"><span class="dot dot-Green"></span>Verde</button>
+          <button type="button" class="color-chip" data-color="Blue"><span class="dot dot-Blue"></span>Azul</button>
+          <button type="button" class="color-chip" data-color="Purple"><span class="dot dot-Purple"></span>Roxo</button>
+          <button type="button" class="color-chip" data-color="Black"><span class="dot dot-Black"></span>Preto</button>
+          <button type="button" class="color-chip" data-color="Yellow"><span class="dot dot-Yellow"></span>Amarelo</button>
+          <label class="toggle-inline" title="Mostrar apenas líderes que chegaram no Top Cut pelo menos uma vez">
+            <input type="checkbox" id="only-top-toggle" />
+            <span>Só quem pegou Top</span>
+          </label>
+        </div>
+
+        <div class="table-scroll">
+          <table class="data-table" id="leader-table">
+            <thead>
+              <tr>
+                <th class="col-rank" data-sort="rank" title="Posição no ranking atual">#</th>
+                <th class="col-leader" data-sort="name">Líder</th>
+                <th class="num" data-sort="appearances" title="Total de jogadores que usaram este líder nas edições selecionadas">Presenças</th>
+                <th class="num" data-sort="wins" title="Soma de vitórias e derrotas registradas nos reports">Vitórias / Derrotas</th>
+                <th class="num" data-sort="win_rate" title="Porcentagem de vitórias com base nos placares registrados">Taxa de Vitória (%)</th>
+                <th class="num sort-active" data-sort="tops" title="Quantas vezes o líder terminou no Top Cut">Vezes no Top</th>
+                <th class="num" data-sort="titles" title="Títulos de 1º lugar (e pódios no Top 3)">Títulos (1º lugar)</th>
+              </tr>
+            </thead>
+            <tbody id="leader-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="table-footnote">
+          <span>💡 <strong>Presenças</strong> soma todos os jogadores que levaram o líder (Meta Breakdown completo de cada post). <strong>Vitórias / Derrotas</strong> e <strong>Taxa de Vitória</strong> somam os placares publicados nos Top Cuts oficiais do Instagram <code>@macaubatcg</code>.</span>
+        </div>
+      </article>
+    </section>
+
+    <!-- ABA 2: HISTÓRICO POR EDIÇÃO -->
+    <section id="tab-history" class="tab-panel" role="tabpanel">
+      <div class="section-toolbar">
+        <div>
+          <h2 class="section-title">Histórico por Edição do Macaúba (22 Posts Oficiais)</h2>
+          <p class="section-sub">Consulte rapidamente o campeão, o pódio, o Top Cut e o Meta Breakdown de cada torneio publicado no Instagram.</p>
+        </div>
+        <div class="history-filter-pills" role="group" aria-label="Filtrar histórico">
+          <button type="button" class="hist-pill active" data-hfilter="all">Todos (<span id="hist-all-count">22</span>)</button>
+          <button type="button" class="hist-pill" data-hfilter="semanal">Semanais (<span id="hist-semanal-count">0</span>)</button>
+          <button type="button" class="hist-pill" data-hfilter="especial">Especiais (<span id="hist-especial-count">0</span>)</button>
+        </div>
+      </div>
+
+      <div id="history-list" class="history-grid"></div>
+    </section>
+
+    <!-- ABA 3: IMPORTADOR DE REPORTS (OCR / VISÃO IA / PLANILHA / JSON) -->
+    <section id="tab-importer" class="tab-panel" role="tabpanel">
+      <div class="importer-intro card">
+        <div class="importer-intro-head">
+          <div>
+            <h2>📷 Importador de Prints &amp; Reports do @macaubatcg</h2>
+            <p class="card-desc">
+              Use esta área para subir novos prints de reports do <strong>@macaubatcg</strong> (ou complementar a <strong>26ª edição</strong> caso envie a tabela de líderes), revisar os dados visualmente e exportar o <code>tournaments.json</code> ou planilha CSV atualizada.
+            </p>
+          </div>
+          <div class="data-actions-row">
+            <button type="button" class="btn-secondary" id="download-json-btn">⬇ Baixar tournaments.json</button>
+            <button type="button" class="btn-secondary" id="download-csv-btn">⬇ Baixar Planilha CSV</button>
+            <label class="btn-secondary file-btn">
+              ⬆ Carregar JSON/CSV
+              <input type="file" id="import-data-file" accept=".json,.csv" hidden />
+            </label>
+            <button type="button" class="btn-ghost-danger" id="reset-local-btn" title="Voltar para a base oficial do projeto">Restaurar base</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="importer-layout">
+        <!-- Coluna Esquerda: Upload de Imagens / Pasta + Modo de Leitura -->
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h3>1. Subir Imagens ou Pasta de Prints</h3>
+              <p class="card-desc">Aceita prints do Slide 1 (Top Cut) e Slide 2 (Meta Breakdown) juntos.</p>
+            </div>
+          </div>
+
+          <div class="reader-mode-box">
+            <label class="mode-option">
+              <input type="radio" name="reader-mode" value="gemini" checked />
+              <div>
+                <strong>✨ Visão IA (Gemini Vision)</strong>
+                <span>Reconhece rostos de líderes, códigos, placares e barras do Meta com altíssima precisão.</span>
+              </div>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="reader-mode" value="ocr" />
+              <div>
+                <strong>🔍 OCR Local no Navegador (Tesseract.js)</strong>
+                <span>100% gratuito e sem chave API — lê o texto dos prints diretamente no seu navegador.</span>
+              </div>
+            </label>
+          </div>
+
+          <div id="gemini-key-box" class="api-key-box">
+            <label for="gemini-api-key">Chave Gemini API (salva apenas neste navegador):</label>
+            <div class="api-key-row">
+              <input type="password" id="gemini-api-key" class="input" placeholder="Cole sua chave AIza… (opcional se usar OCR local)" />
+              <button type="button" class="btn-secondary" id="save-api-key-btn">Salvar</button>
+            </div>
+          </div>
+
+          <div id="dropzone" class="dropzone" tabindex="0">
+            <div class="dropzone-icon">🖼️</div>
+            <p class="dropzone-title">Arraste os prints dos reports aqui</p>
+            <p class="dropzone-sub">PNG, JPG ou WEBP — pode enviar vários slides de uma vez</p>
+            <div class="dropzone-btns">
+              <label class="btn-primary file-btn">
+                Escolher Imagens
+                <input type="file" id="image-file-input" accept="image/*" multiple hidden />
+              </label>
+              <label class="btn-secondary file-btn">
+                Selecionar Pasta
+                <input type="file" id="folder-file-input" webkitdirectory directory multiple hidden />
+              </label>
+            </div>
+          </div>
+
+          <div id="upload-preview-list" class="preview-strip hidden"></div>
+
+          <div class="importer-run-row">
+            <button type="button" class="btn-primary btn-full" id="run-extract-btn" disabled>
+              ⚡ Ler imagens selecionadas
+            </button>
+          </div>
+
+          <div id="extract-status" class="extract-status hidden"></div>
+
+          <!-- Atalho para edições sem tabela de líderes no post -->
+          <div class="pending-quick-box">
+            <h4>📋 Edições sem tabela de líderes no post</h4>
+            <p class="card-desc">Clique para pré-preencher o formulário e adicionar os líderes:</p>
+            <div id="pending-quick-chips" class="pending-chips"></div>
+          </div>
+        </article>
+
+        <!-- Coluna Direita: Editor Visual de Edição -->
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h3>2. Revisar e Salvar Edição</h3>
+              <p class="card-desc">Confira os dados extraídos (ou preencha manualmente) e salve no Leader Breakdown.</p>
+            </div>
+            <button type="button" class="btn-ghost-sm" id="clear-editor-btn">Limpar formulário</button>
+          </div>
+
+          <form id="edition-editor-form" class="editor-form">
+            <div class="form-grid-4">
+              <label class="field">
+                <span>Nome da Edição *</span>
+                <input type="text" id="ed-label" class="input" placeholder="ex: 40ª edição" required />
+              </label>
+              <label class="field">
+                <span>Data</span>
+                <input type="date" id="ed-date" class="input" />
+              </label>
+              <label class="field">
+                <span>Formato</span>
+                <input type="text" id="ed-format" class="input" placeholder="ex: OP18, Suíço" />
+              </label>
+              <label class="field">
+                <span>Inscritos</span>
+                <input type="number" id="ed-players" class="input" min="2" placeholder="ex: 18" />
+              </label>
+            </div>
+
+            <div class="form-grid-3">
+              <label class="field">
+                <span>Categoria</span>
+                <select id="ed-type" class="input">
+                  <option value="semanal">Semanal</option>
+                  <option value="especial">Especial (On The Line / Estrutural / 3v3)</option>
+                </select>
+              </label>
+              <label class="field" style="grid-column: span 2;">
+                <span>Link do Post Oficial no Instagram</span>
+                <input type="url" id="ed-ig-url" class="input" placeholder="https://www.instagram.com/macaubatcg/p/..." />
+              </label>
+            </div>
+
+            <div class="sub-section">
+              <div class="sub-section-head">
+                <h4>🏅 Top Cut / Resultados dos Jogadores</h4>
+                <button type="button" class="btn-secondary btn-xs" id="add-standing-row-btn">+ Adicionar jogador</button>
+              </div>
+              <div id="standing-rows" class="editor-rows"></div>
+            </div>
+
+            <div class="sub-section">
+              <div class="sub-section-head">
+                <h4>📊 Meta Breakdown (Total de players por Líder)</h4>
+                <div class="sub-section-actions">
+                  <button type="button" class="btn-ghost-sm btn-xs" id="sync-meta-from-top-btn" title="Preenche a contagem a partir do Top Cut acima">Copiar do Top Cut</button>
+                  <button type="button" class="btn-secondary btn-xs" id="add-meta-row-btn">+ Adicionar líder</button>
+                </div>
+              </div>
+              <div id="meta-rows" class="editor-rows"></div>
+            </div>
+
+            <div class="editor-submit-row">
+              <button type="submit" class="btn-primary btn-full">💾 Salvar Edição no Leader Breakdown</button>
+            </div>
+          </form>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <img src="assets/macauba-logo.png" alt="" width="24" height="24" />
+        <span><strong>Macaúba TCG</strong> · Leader Breakdown Oficial (@macaubatcg)</span>
+      </div>
+      <div class="footer-meta" id="footer-meta">Base oficial Instagram · Fortaleza, CE</div>
+    </div>
+  </footer>
+
+  <!-- MODAL: DETALHES DO LÍDER -->
+  <div id="leader-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="leader-modal-title">
+    <div class="modal-backdrop" data-close-modal="leader-modal"></div>
+    <div class="modal-card modal-lg">
+      <button type="button" class="modal-close" data-close-modal="leader-modal" aria-label="Fechar">✕</button>
+      <div id="leader-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: AJUDA / COMO FUNCIONA -->
+  <div id="help-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+    <div class="modal-backdrop" data-close-modal="help-modal"></div>
+    <div class="modal-card">
+      <button type="button" class="modal-close" data-close-modal="help-modal" aria-label="Fechar">✕</button>
+      <h2 id="help-modal-title">Como funciona o Leader Breakdown do Macaúba TCG</h2>
+      <div class="help-content">
+        <p>Este painel reúne exclusivamente os resultados dos <strong>22 posts oficiais do Instagram @macaubatcg</strong> (da 14ª à 39ª edição, incluindo <em>On The Line 01/02</em>, <em>Torneio Estrutural 01</em> e <em>3v3 1ª edição</em>).</p>
+        <ul>
+          <li><strong>Presenças:</strong> quantos jogadores levaram aquele líder no total (com base no Meta Breakdown completo publicado em cada post).</li>
+          <li><strong>Vitórias / Derrotas e Taxa de Vitória (%):</strong> somam todos os placares (<code>5-0</code>, <code>4-1</code>, <code>3-2</code>...) registrados nos Top Cuts publicados no Instagram.</li>
+          <li><strong>Vezes no Top:</strong> quantas vezes o líder apareceu no Top Cut e sua taxa de conversão.</li>
+          <li><strong>Títulos (1º lugar):</strong> quantos torneios aquele líder venceu, além do total de pódios (Top 3).</li>
+        </ul>
+        <h3>Como adicionar novas edições?</h3>
+        <p>Abra a aba <strong>📷 Importar Reports</strong>, arraste os prints do novo post do <code>@macaubatcg</code> (ou selecione uma pasta) e clique em <strong>Ler imagens</strong>. Você também pode editar diretamente <code>data/tournaments.json</code> ou a planilha <code>data/macauba_breakdown.csv</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Datalist global de líderes para autocomplete no editor -->
+  <datalist id="leader-catalog-datalist"></datalist>
+
+  <!-- Toast de feedback -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
