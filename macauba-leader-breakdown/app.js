@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const STORAGE_KEY_DATA = "macauba_lb_custom_data_v3";
+  const STORAGE_KEY_DATA = "macauba_lb_custom_data_v4";
   const STORAGE_KEY_GEMINI = "macauba_lb_gemini_key_v1";
 
   const OP_COLOR_HEX = {
@@ -2256,8 +2256,8 @@ ${catalogList}`,
   async function init() {
     try {
       const [leadersRes, dataRes] = await Promise.all([
-        fetch("data/leaders.json?v=20261220-4", { cache: "no-cache" }),
-        fetch("data/tournaments.json?v=20261220-4", { cache: "no-cache" }),
+        fetch("data/leaders.json?v=20261221-6", { cache: "no-cache" }),
+        fetch("data/tournaments.json?v=20261221-6", { cache: "no-cache" }),
       ]);
       const leadersJson = await leadersRes.json();
       const dataJson = await dataRes.json();
