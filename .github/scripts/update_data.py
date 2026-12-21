@@ -11,7 +11,10 @@ Atualiza data/meta_data.json 2x ao dia combinando 3 fontes oficiais/comunitária
      - https://stats.tcgmatchmaking.com/matchups         (LW - Standard)
 
 Regras de segurança:
-  - Só grava data/meta_data.json se Egman Events E OPlayTCG forem coletados com sucesso.
+  - Só grava data/meta_data.json se Egman Events for coletado com sucesso.
+  - Para OPlayTCG, tenta HTTP com cabeçalhos de navegador e fallback via Playwright Chromium.
+    Se o site bloquear o IP do runner (ex.: 403 Cloudflare), preserva o último snapshot
+    OPlayTCG válido (matriz + torneios importados) em vez de apagar dados ou falhar tudo.
   - Se TCGMATCHMAKING_STORAGE_STATE não estiver configurado ou expirar, preserva
     a última matriz TCG Matchmaking válida existente em data/meta_data.json.
   - Gravação atômica via arquivo temporário + os.replace().
@@ -49,6 +52,18 @@ TCGM_MATCHUPS_URL = "https://stats.tcgmatchmaking.com/matchups"
 
 BRT = timezone(timedelta(hours=-3))
 HEADERS = {"User-Agent": "MacaubaTCG-MetaAnalytics-Updater/4.0 (+https://github.com/juliox88/macauba_project)"}
+BROWSER_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/131.0.0.0 Safari/537.36"
+)
+OPLAY_HEADERS = {
+    "User-Agent": BROWSER_UA,
+    "Accept": "application/json, text/html, application/xhtml+xml, */*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9,pt-BR;q=0.8",
+    "Referer": f"{OPLAY_BASE}/en/meta-stats",
+    "Origin": OPLAY_BASE,
+}
 COLOR_SHORT = {"Red": "R", "Blue": "U", "Green": "G", "Yellow": "Y", "Purple": "P", "Black": "B"}
 REGIONAL_RE = re.compile(r"regional|treasure\s*cup|championship|チャンピオンシップ|osaka\s*cs|エリア大会", re.IGNORECASE)
 DEDUP_STOPWORDS = re.compile(r"\b(one|piece|bandai|card|games|fest|championship|championships|season|26-27|december|november|2026|the|in|at|of|and|offline|online|1on1|presents|events|event|regional|regionals|flagship|battle|ex)\b")
@@ -141,20 +156,174 @@ def fetch_source1_egman(fmt: str = FORMAT_CODE) -> dict[str, Any]:
     return {"tournaments_raw": filtered, "cards_db": cards_db}
 
 
-def fetch_oplay_meta() -> dict[str, Any]:
-    r = requests.get(OPLAY_API_FMT_RANKED, headers=HEADERS, timeout=45)
-    r.raise_for_status()
-    raw = r.json()
-    if not isinstance(raw, dict) or not raw.get("slice", {}).get("leaders"):
-        raise RuntimeError("Schema inesperado em OPlayTCG /api/meta/slice/en/fmt/ranked.")
-    return raw
+def _looks_like_challenge(text: str) -> bool:
+    low = (text or "").lower()
+    return (
+        "just a moment..." in low
+        or "checking your browser" in low
+        or "attention required! | cloudflare" in low
+        or "cf-browser-verification" in low
+        or "__cf_chl_" in low
+    )
 
 
-def parse_oplay_event_page(event_id: str, name: str, event_date: str, players: int | None) -> dict[str, Any]:
+def _is_valid_oplay_meta(raw: Any) -> bool:
+    return isinstance(raw, dict) and bool((raw.get("slice") or {}).get("leaders"))
+
+
+class OPlayClient:
+    """Cliente OPlayTCG com HTTP realista e fallback automático via Playwright Chromium."""
+
+    def __init__(self) -> None:
+        self.http = requests.Session()
+        self.http.headers.update(OPLAY_HEADERS)
+        self._pw: Any = None
+        self._browser: Any = None
+        self._ctx: Any = None
+        self._force_browser = False
+
+    def __enter__(self) -> "OPlayClient":
+        return self
+
+    def __exit__(self, *_: Any) -> None:
+        self.close()
+
+    def close(self) -> None:
+        for obj, method in ((self._ctx, "close"), (self._browser, "close"), (self._pw, "stop")):
+            if obj is not None:
+                try:
+                    getattr(obj, method)()
+                except Exception:
+                    pass
+        self._ctx = self._browser = self._pw = None
+
+    def _new_page(self) -> Any:
+        if self._ctx is None:
+            from playwright.sync_api import sync_playwright
+
+            self._pw = sync_playwright().start()
+            self._browser = self._pw.chromium.launch(
+                headless=True,
+                args=["--disable-blink-features=AutomationControlled", "--no-sandbox"],
+            )
+            self._ctx = self._browser.new_context(
+                user_agent=BROWSER_UA,
+                locale="en-US",
+                viewport={"width": 1280, "height": 800},
+                extra_http_headers={"Accept-Language": "en-US,en;q=0.9"},
+            )
+        return self._ctx.new_page()
+
+    def fetch_meta(self) -> dict[str, Any]:
+        last_err: Exception | None = None
+        if not self._force_browser:
+            try:
+                r = self.http.get(OPLAY_API_FMT_RANKED, timeout=45)
+                if r.status_code == 200:
+                    raw = r.json()
+                    if _is_valid_oplay_meta(raw):
+                        return raw
+                    raise RuntimeError("Schema inesperado em OPlayTCG /api/meta/slice/en/fmt/ranked.")
+                if r.status_code in (403, 429, 503):
+                    print(f"      Aviso: OPlayTCG HTTP {r.status_code} via requests; tentando fallback Playwright...")
+                    self._force_browser = True
+                    last_err = requests.HTTPError(f"HTTP {r.status_code} em {OPLAY_API_FMT_RANKED}")
+                else:
+                    r.raise_for_status()
+            except Exception as exc:
+                last_err = exc
+                print(f"      Aviso: OPlayTCG falhou via requests ({exc}); tentando fallback Playwright...")
+                self._force_browser = True
+
+        page = self._new_page()
+        captured: dict[str, Any] = {}
+        try:
+            def on_resp(resp: Any) -> None:
+                if "/api/meta/slice/en/fmt/ranked" in resp.url and resp.status == 200:
+                    try:
+                        data = resp.json()
+                        if _is_valid_oplay_meta(data):
+                            captured["data"] = data
+                    except Exception:
+                        pass
+
+            page.on("response", on_resp)
+            page.goto(f"{OPLAY_BASE}/en/meta-stats", wait_until="domcontentloaded", timeout=45000)
+
+            for _ in range(40):
+                if "data" in captured:
+                    return captured["data"]
+                page.wait_for_timeout(500)
+
+            # Tenta a API com os cookies da sessão já carregada
+            resp = page.request.get(OPLAY_API_FMT_RANKED, timeout=30000)
+            if resp.status == 200:
+                raw = resp.json()
+                if _is_valid_oplay_meta(raw):
+                    return raw
+
+            # Última tentativa: navegação direta no endpoint JSON
+            direct_resp = page.goto(OPLAY_API_FMT_RANKED, wait_until="domcontentloaded", timeout=30000)
+            body_text = page.evaluate("() => document.body ? document.body.innerText : ''")
+            if direct_resp and direct_resp.status == 200 and not _looks_like_challenge(body_text):
+                raw = json.loads(body_text)
+                if _is_valid_oplay_meta(raw):
+                    return raw
+            status = direct_resp.status if direct_resp else resp.status
+            raise RuntimeError(f"Fallback Playwright OPlayTCG não retornou JSON válido (HTTP {status}).")
+        except Exception as exc:
+            raise RuntimeError(f"{exc} (requests: {last_err})") from exc
+        finally:
+            try:
+                page.close()
+            except Exception:
+                pass
+
+    def fetch_html(self, url: str, required_marker: str | None = None) -> str:
+        last_err: Exception | None = None
+        if not self._force_browser:
+            try:
+                r = self.http.get(
+                    url,
+                    headers={**OPLAY_HEADERS, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"},
+                    timeout=30,
+                )
+                if r.status_code == 200 and not _looks_like_challenge(r.text):
+                    if required_marker is None or required_marker in r.text:
+                        return r.text
+                    raise RuntimeError(f"Marcador '{required_marker}' ausente em {url}.")
+                if r.status_code in (403, 429, 503) or _looks_like_challenge(r.text):
+                    self._force_browser = True
+                    last_err = requests.HTTPError(f"HTTP {r.status_code} / challenge em {url}")
+                else:
+                    r.raise_for_status()
+            except Exception as exc:
+                last_err = exc
+                self._force_browser = True
+
+        page = self._new_page()
+        try:
+            resp = page.goto(url, wait_until="domcontentloaded", timeout=45000)
+            for _ in range(30):
+                html_text = page.content()
+                if not _looks_like_challenge(html_text):
+                    if required_marker is None or required_marker in html_text:
+                        return html_text
+                page.wait_for_timeout(500)
+            status = resp.status if resp else "sem resposta"
+            raise RuntimeError(f"Playwright não carregou conteúdo esperado em {url} (HTTP {status}; requests: {last_err}).")
+        finally:
+            try:
+                page.close()
+            except Exception:
+                pass
+
+
+def parse_oplay_event_page(
+    client: OPlayClient, event_id: str, name: str, event_date: str, players: int | None
+) -> dict[str, Any]:
     url = f"{OPLAY_BASE}/en/events/{event_id}"
-    r = requests.get(url, headers=HEADERS, timeout=30)
-    r.raise_for_status()
-    h = r.text
+    h = client.fetch_html(url)
     is_team = "3on3" in name.lower() or "does not publish decklists for team" in h.lower()
     results = []
     if not is_team:
@@ -192,16 +361,27 @@ def parse_oplay_event_page(event_id: str, name: str, event_date: str, players: i
     }
 
 
-def fetch_oplay_new_events(existing_events: list[dict[str, Any]], cutoff_iso: str = "2026-11-13") -> list[dict[str, Any]]:
-    r = requests.get(f"{OPLAY_EVENTS_URL}?format=Standard&days=90", headers=HEADERS, timeout=30)
-    r.raise_for_status()
-    h = r.text
+def fetch_oplay_new_events(
+    client: OPlayClient,
+    existing_events: list[dict[str, Any]],
+    existing_snapshot: dict[str, Any] | None = None,
+    cutoff_iso: str = "2026-11-13",
+) -> list[dict[str, Any]]:
+    h = client.fetch_html(f"{OPLAY_EVENTS_URL}?format=Standard&days=90", required_marker="/en/events/")
     # Encontrar links /en/events/<id> com nome, data e contagem de jogadores
     cards = re.findall(
         r'href="/en/events/([A-Z0-9]{20,30})"[^>]*>(.*?)</a>',
         h,
         re.DOTALL,
     )
+    if not cards:
+        raise RuntimeError("Nenhum card de evento encontrado em OPlayTCG /en/events.")
+    old_by_id = {
+        str(e.get("id")): e
+        for e in (existing_snapshot or {}).get("tournaments", [])
+        if str(e.get("id") or "").startswith("oplay-")
+    }
+    old_dl = (existing_snapshot or {}).get("decklists") or {}
     seen: set[str] = set()
     added: list[dict[str, Any]] = []
     for eid, inner in cards:
@@ -232,10 +412,58 @@ def fetch_oplay_new_events(existing_events: list[dict[str, Any]], cutoff_iso: st
                 dup["players"] = players
             continue
         try:
-            added.append(parse_oplay_event_page(eid, name, iso, players))
+            added.append(parse_oplay_event_page(client, eid, name, iso, players))
         except Exception as exc:
             print(f"      Aviso: falha ao ler evento OPlayTCG {eid}: {exc}")
+            old_ev = old_by_id.get(f"oplay-{eid}")
+            if old_ev:
+                added.append(_rebuild_preserved_event(old_ev, old_dl.get(f"oplay-{eid}") or []))
     return added
+
+
+def _rebuild_preserved_event(ev: dict[str, Any], dl_items: list[dict[str, Any]]) -> dict[str, Any]:
+    results = [
+        {
+            "placement": int(x.get("p") or 999),
+            "player": str(x.get("pl") or "").strip(),
+            "leader": str(x.get("l") or "").strip(),
+            "url": str(x.get("u") or "").strip(),
+            "deck": dict(x.get("d") or {}),
+        }
+        for x in dl_items
+        if isinstance(x, dict) and x.get("l")
+    ]
+    return {
+        "id": str(ev.get("id") or ""),
+        "name": str(ev.get("name") or ""),
+        "date": str(ev.get("date") or "")[:10],
+        "format": str(ev.get("format") or FORMAT_CODE),
+        "event_type": str(ev.get("event_type") or "Large Official Event"),
+        "category": str(ev.get("category") or classify_event("Large Official Event", str(ev.get("name") or ""))),
+        "players": ev.get("players"),
+        "bd_sum": 0,
+        "bd_list": [],
+        "results": results,
+        "source_name": str(ev.get("source_name") or "OPlayTCG"),
+        "url": str(ev.get("url") or ""),
+    }
+
+
+def preserve_oplay_events(
+    existing: dict[str, Any] | None, current_events: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    if not existing:
+        return []
+    dl_store = existing.get("decklists") or {}
+    kept: list[dict[str, Any]] = []
+    for ev in existing.get("tournaments") or []:
+        ev_id = str(ev.get("id") or "")
+        if not (ev_id.startswith("oplay-") or str(ev.get("source_name") or "") == "OPlayTCG"):
+            continue
+        if any(is_same_event(e, ev) for e in current_events):
+            continue
+        kept.append(_rebuild_preserved_event(ev, dl_store.get(ev_id) or []))
+    return kept
 
 
 def fetch_tcgm_optional(existing: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -266,11 +494,15 @@ def fetch_tcgm_optional(existing: dict[str, Any] | None) -> dict[str, Any] | Non
                         pass
 
             page.on("response", on_resp)
-            page.goto(TCGM_MATCHUPS_URL, wait_until="networkidle", timeout=45000)
+            page.goto(TCGM_MATCHUPS_URL, wait_until="domcontentloaded", timeout=45000)
             if "/upgrade" in page.url:
                 raise PermissionError("Sessão TCG Matchmaking expirada.")
-            if captured is None:
-                page.wait_for_timeout(3000)
+            for _ in range(24):
+                if captured is not None:
+                    break
+                page.wait_for_timeout(500)
+                if "/upgrade" in page.url:
+                    raise PermissionError("Sessão TCG Matchmaking expirada.")
             browser.close()
     except Exception as exc:
         print(f"      Aviso: falha ao atualizar TCG Matchmaking ({exc}); preservando snapshot existente.")
@@ -315,65 +547,82 @@ def main() -> int:
     cards_db = egman["cards_db"]
     print(f"      OK: {len(egman['tournaments_raw'])} torneios Egman, {len(cards_db)} cartas.")
 
-    print("[2/4] Coletando OPlayTCG Meta Stats (2,6M+ jogos OP18)...")
-    oplay = fetch_oplay_meta()
-    print(f"      OK: {oplay['slice']['n']:,} partidas analisadas.")
+    oplay: dict[str, Any] | None = None
+    with OPlayClient() as oplay_client:
+        print("[2/4] Coletando OPlayTCG Meta Stats (2,6M+ jogos OP18)...")
+        try:
+            oplay = oplay_client.fetch_meta()
+            print(f"      OK: {oplay['slice']['n']:,} partidas analisadas.")
+        except Exception as exc:
+            has_old_oplay = bool((existing or {}).get("matrices", {}).get("oplay", {}).get("codes"))
+            if not has_old_oplay:
+                raise
+            print(f"      Aviso: OPlayTCG indisponível ({exc}); preservando snapshot OPlayTCG existente.")
 
-    # Parsear Egman
-    used_codes: set[str] = set()
-    decklists_map: dict[str, list[dict[str, Any]]] = {}
-    parsed_events: list[dict[str, Any]] = []
+        # Parsear Egman
+        used_codes: set[str] = set()
+        decklists_map: dict[str, list[dict[str, Any]]] = {}
+        parsed_events: list[dict[str, Any]] = []
 
-    for t in egman["tournaments_raw"]:
-        tid = str(t.get("id") or "").strip()
-        tname = str(t.get("tournament_name") or "").strip()
-        tdate = str(t.get("start_date") or "")[:10]
-        et = str(t.get("event_type") or "").strip()
-        players = int(t["player_count"]) if isinstance(t.get("player_count"), (int, float)) and t["player_count"] > 0 else None
-        bd_sum, bd_list = 0, []
-        for entry in t.get("leader_breakdown") or []:
-            if isinstance(entry, dict) and int(entry.get("count") or 0) > 0:
-                code = entry.get("deck_type") or entry.get("leader")
-                bd_list.append({"code": str(code).strip() if code else None, "count": int(entry["count"])})
-                bd_sum += int(entry["count"])
-        results, dl_arr = [], []
-        for r in t.get("tournament_results") or []:
-            lc = str(r.get("deck_type") or "").strip()
-            if not lc:
-                continue
-            used_codes.add(lc)
-            deck, used_url = {}, ""
-            urls = r.get("deck_list_url") or []
-            for u in ([urls] if isinstance(urls, str) else urls):
-                cand = parse_egman_deck_url(u, lc)
-                if cand:
-                    deck, used_url = cand, u
-                    break
-            used_codes.update(deck.keys())
-            results.append({"placement": int(r.get("placement") or 999), "player": str(r.get("player_name") or "").strip(), "leader": lc, "url": used_url, "deck": deck})
-            dl_arr.append({"p": int(r.get("placement") or 999), "pl": str(r.get("player_name") or "").strip(), "l": lc, "u": used_url, "d": deck})
-        decklists_map[tid] = dl_arr
-        parsed_events.append({
-            "id": tid, "name": tname, "date": tdate, "format": str(t.get("format") or FORMAT_CODE),
-            "event_type": et, "category": classify_event(et, tname), "players": players,
-            "bd_sum": bd_sum, "bd_list": bd_list, "results": results,
-            "source_name": "Egman Events", "url": f"{EGMAN_BASE}/optcg/tournaments?format={FORMAT_CODE}&t={tid}",
-        })
+        for t in egman["tournaments_raw"]:
+            tid = str(t.get("id") or "").strip()
+            tname = str(t.get("tournament_name") or "").strip()
+            tdate = str(t.get("start_date") or "")[:10]
+            et = str(t.get("event_type") or "").strip()
+            players = int(t["player_count"]) if isinstance(t.get("player_count"), (int, float)) and t["player_count"] > 0 else None
+            bd_sum, bd_list = 0, []
+            for entry in t.get("leader_breakdown") or []:
+                if isinstance(entry, dict) and int(entry.get("count") or 0) > 0:
+                    code = entry.get("deck_type") or entry.get("leader")
+                    bd_list.append({"code": str(code).strip() if code else None, "count": int(entry["count"])})
+                    bd_sum += int(entry["count"])
+            results, dl_arr = [], []
+            for r in t.get("tournament_results") or []:
+                lc = str(r.get("deck_type") or "").strip()
+                if not lc:
+                    continue
+                used_codes.add(lc)
+                deck, used_url = {}, ""
+                urls = r.get("deck_list_url") or []
+                for u in ([urls] if isinstance(urls, str) else urls):
+                    cand = parse_egman_deck_url(u, lc)
+                    if cand:
+                        deck, used_url = cand, u
+                        break
+                used_codes.update(deck.keys())
+                results.append({"placement": int(r.get("placement") or 999), "player": str(r.get("player_name") or "").strip(), "leader": lc, "url": used_url, "deck": deck})
+                dl_arr.append({"p": int(r.get("placement") or 999), "pl": str(r.get("player_name") or "").strip(), "l": lc, "u": used_url, "d": deck})
+            decklists_map[tid] = dl_arr
+            parsed_events.append({
+                "id": tid, "name": tname, "date": tdate, "format": str(t.get("format") or FORMAT_CODE),
+                "event_type": et, "category": classify_event(et, tname), "players": players,
+                "bd_sum": bd_sum, "bd_list": bd_list, "results": results,
+                "source_name": "Egman Events", "url": f"{EGMAN_BASE}/optcg/tournaments?format={FORMAT_CODE}&t={tid}",
+            })
 
-    print("[3/4] Deduplicando e importando torneios novos do OPlayTCG...")
-    try:
-        new_op = fetch_oplay_new_events(parsed_events)
-        for ev in new_op:
-            dl_arr = []
-            for r in ev["results"]:
-                used_codes.add(r["leader"])
-                used_codes.update(r["deck"].keys())
-                dl_arr.append({"p": r["placement"], "pl": r["player"], "l": r["leader"], "u": r["url"], "d": r["deck"]})
-            decklists_map[ev["id"]] = dl_arr
-            parsed_events.append(ev)
-        print(f"      OK: +{len(new_op)} torneios novos do OPlayTCG (total: {len(parsed_events)}).")
-    except Exception as exc:
-        print(f"      Aviso: falha na aba de torneios OPlayTCG ({exc}); seguindo com {len(parsed_events)} torneios.")
+        print("[3/4] Deduplicando e importando torneios novos do OPlayTCG...")
+        try:
+            new_op = fetch_oplay_new_events(oplay_client, parsed_events, existing_snapshot=existing)
+            for ev in new_op:
+                dl_arr = []
+                for r in ev["results"]:
+                    used_codes.add(r["leader"])
+                    used_codes.update(r["deck"].keys())
+                    dl_arr.append({"p": r["placement"], "pl": r["player"], "l": r["leader"], "u": r["url"], "d": r["deck"]})
+                decklists_map[ev["id"]] = dl_arr
+                parsed_events.append(ev)
+            print(f"      OK: +{len(new_op)} torneios novos do OPlayTCG (total: {len(parsed_events)}).")
+        except Exception as exc:
+            kept_op = preserve_oplay_events(existing, parsed_events)
+            for ev in kept_op:
+                dl_arr = []
+                for r in ev["results"]:
+                    used_codes.add(r["leader"])
+                    used_codes.update(r["deck"].keys())
+                    dl_arr.append({"p": r["placement"], "pl": r["player"], "l": r["leader"], "u": r["url"], "d": r["deck"]})
+                decklists_map[ev["id"]] = dl_arr
+                parsed_events.append(ev)
+            print(f"      Aviso: falha na aba de torneios OPlayTCG ({exc}); preservados {len(kept_op)} torneios OPlayTCG anteriores (total: {len(parsed_events)}).")
 
     parsed_events.sort(key=lambda e: e["date"], reverse=True)
 
@@ -386,36 +635,65 @@ def main() -> int:
             if r["leader"] not in all_l_codes:
                 all_l_codes.append(r["leader"])
 
-    op_idx = {l["l"]: l for l in oplay["slice"]["leaders"] if l.get("l")}
-    op_seats = {s[0]: int(s[1]) for s in oplay["slice"]["seats"]}
-    op_total_seats = float(oplay["slice"]["n"] * 2)
-    op_codes = [c for c in all_l_codes if c in op_idx]
+    if oplay is not None:
+        op_idx = {l["l"]: l for l in oplay["slice"]["leaders"] if l.get("l")}
+        op_seats = {s[0]: int(s[1]) for s in oplay["slice"]["seats"]}
+        op_total_seats = float(oplay["slice"]["n"] * 2)
+        op_codes = [c for c in all_l_codes if c in op_idx]
+        oplay_total_games = int(oplay["slice"]["n"])
+        oplay_gen = oplay.get("gen")
 
-    op_wr, op_n, op_sp, op_ov = {}, {}, {}, {}
-    for r in op_codes:
-        rl = op_idx[r]
-        op_wr[r], op_n[r], op_sp[r] = {}, {}, {}
-        m_by_o = {m["o"]: m for m in rl.get("m", [])}
-        tg, tw, tgf, twf = int(rl["g"]), int(rl["w"]), int(rl["gf"]), int(rl["wf"])
-        tgs, tws = tg - tgf, tw - twf
-        op_ov[r] = {
-            "wr": round((tw / tg) * 100, 1) if tg else 50.0,
-            "first_wr": round((twf / tgf) * 100, 1) if tgf else None,
-            "second_wr": round((tws / tgs) * 100, 1) if tgs else None,
-            "games": tg,
-            "meta_share_pct": round((op_seats.get(r, 0) / op_total_seats) * 100, 1),
+        op_wr, op_n, op_sp, op_ov = {}, {}, {}, {}
+        for r in op_codes:
+            rl = op_idx[r]
+            op_wr[r], op_n[r], op_sp[r] = {}, {}, {}
+            m_by_o = {m["o"]: m for m in rl.get("m", [])}
+            tg, tw, tgf, twf = int(rl["g"]), int(rl["w"]), int(rl["gf"]), int(rl["wf"])
+            tgs, tws = tg - tgf, tw - twf
+            op_ov[r] = {
+                "wr": round((tw / tg) * 100, 1) if tg else 50.0,
+                "first_wr": round((twf / tgf) * 100, 1) if tgf else None,
+                "second_wr": round((tws / tgs) * 100, 1) if tgs else None,
+                "games": tg,
+                "meta_share_pct": round((op_seats.get(r, 0) / op_total_seats) * 100, 1),
+            }
+            for c in op_codes:
+                mm = m_by_o.get(c)
+                if not mm or int(mm["g"]) <= 0:
+                    continue
+                mg, mw, mgf, mwf = int(mm["g"]), int(mm["w"]), int(mm["gf"]), int(mm["wf"])
+                mgs, mws = mg - mgf, mw - mwf
+                op_wr[r][c] = 50.0 if r == c else round((mw / mg) * 100, 1)
+                op_n[r][c] = mg
+                f_s = f"{round((mwf/mgf)*100)}%" if mgf else "–"
+                s_s = f"{round((mws/mgs)*100)}%" if mgs else "–"
+                op_sp[r][c] = f"{f_s} / {s_s}"
+    else:
+        old_op = (existing or {}).get("matrices", {}).get("oplay") or {}
+        old_sim_map = {
+            l["code"]: l
+            for l in (existing or {}).get("simulador_ranked", {}).get("leaders", [])
+            if l.get("code")
         }
+        old_matchups = (existing or {}).get("sources", {}).get("matchups") or {}
+        op_codes = [c for c in (old_op.get("codes") or []) if c]
+        op_wr = old_op.get("win_rate") or {}
+        op_n = old_op.get("games") or {}
+        op_sp = old_op.get("split_1st_2nd") or {}
+        op_ov = {}
         for c in op_codes:
-            mm = m_by_o.get(c)
-            if not mm or int(mm["g"]) <= 0:
-                continue
-            mg, mw, mgf, mwf = int(mm["g"]), int(mm["w"]), int(mm["gf"]), int(mm["wf"])
-            mgs, mws = mg - mgf, mw - mwf
-            op_wr[r][c] = 50.0 if r == c else round((mw / mg) * 100, 1)
-            op_n[r][c] = mg
-            f_s = f"{round((mwf/mgf)*100)}%" if mgf else "–"
-            s_s = f"{round((mws/mgs)*100)}%" if mgs else "–"
-            op_sp[r][c] = f"{f_s} / {s_s}"
+            sl = old_sim_map.get(c) or {}
+            wr_val = sl.get("op_overall_wr") if sl.get("op_overall_wr") is not None else sl.get("s2_overall_wr")
+            ms_val = sl.get("op_meta_share_pct") if sl.get("op_meta_share_pct") is not None else sl.get("meta_share_pct")
+            op_ov[c] = {
+                "wr": float(wr_val) if wr_val is not None else 50.0,
+                "first_wr": sl.get("s2_first_wr"),
+                "second_wr": sl.get("s2_second_wr"),
+                "games": int(sl.get("played") or 0),
+                "meta_share_pct": float(ms_val) if ms_val is not None else 0.0,
+            }
+        oplay_total_games = int(old_op.get("total_games") or old_matchups.get("oplay_games") or 0)
+        oplay_gen = old_matchups.get("oplay_gen")
 
     comb_wr, comb_n, comb_sp, comb_ov = {}, {}, {}, {}
     twr = (tcgm or {}).get("win_rate", {})
@@ -424,14 +702,17 @@ def main() -> int:
     for r in op_codes:
         comb_wr[r], comb_n[r], comb_sp[r] = {}, {}, {}
         comb_ov[r] = op_ov[r]
+        op_wr_r = op_wr.get(r) or {}
+        op_n_r = op_n.get(r) or {}
+        op_sp_r = op_sp.get(r) or {}
         for c in op_codes:
-            ho, ht = c in op_wr[r], r in twr and c in twr[r]
+            ho, ht = c in op_wr_r, r in twr and c in twr[r]
             if ho and ht:
-                comb_wr[r][c] = round((op_wr[r][c] + twr[r][c]) / 2.0, 1)
-                comb_n[r][c] = op_n[r][c] + int(tn[r][c])
-                comb_sp[r][c] = op_sp[r][c]
+                comb_wr[r][c] = round((op_wr_r[c] + twr[r][c]) / 2.0, 1)
+                comb_n[r][c] = op_n_r[c] + int(tn[r][c])
+                comb_sp[r][c] = op_sp_r.get(c, tsp[r][c])
             elif ho:
-                comb_wr[r][c], comb_n[r][c], comb_sp[r][c] = op_wr[r][c], op_n[r][c], op_sp[r][c]
+                comb_wr[r][c], comb_n[r][c], comb_sp[r][c] = op_wr_r[c], op_n_r[c], op_sp_r.get(c, "– / –")
             elif ht:
                 comb_wr[r][c], comb_n[r][c], comb_sp[r][c] = twr[r][c], int(tn[r][c]), tsp[r][c]
 
@@ -547,7 +828,7 @@ def main() -> int:
         "format": FORMAT_CODE, "image_base": EGMAN_IMAGE_BASE,
         "sources": {
             "tournaments": {"name": "Egman Events + OPlayTCG", "url": f"{EGMAN_BASE}/optcg/tournaments?format={FORMAT_CODE}", "oplay_url": OPLAY_EVENTS_URL, "events_count": len(parsed_events)},
-            "matchups": {"name": "OPlayTCG + TCG Matchmaking", "url": f"{OPLAY_BASE}/en/meta-stats", "tcgm_url": TCGM_MATCHUPS_URL, "oplay_games": int(oplay["slice"]["n"]), "oplay_gen": oplay.get("gen"), "dataset": "OP18 Combinado"},
+            "matchups": {"name": "OPlayTCG + TCG Matchmaking", "url": f"{OPLAY_BASE}/en/meta-stats", "tcgm_url": TCGM_MATCHUPS_URL, "oplay_games": oplay_total_games, "oplay_gen": oplay_gen, "dataset": "OP18 Combinado"},
         },
         "categories": cats,
         "simulador_ranked": {"label": "Ranqueada do Simulador (OPlayTCG + TCG Matchmaking)", "dataset": "OP18 Ranked", "events_count": 0, "top_cut_total": sum(l["played"] for l in sim_leaders), "decklists_total": 0, "date_range": "OP18", "leaders": sim_leaders, "tournaments": []},
@@ -555,7 +836,7 @@ def main() -> int:
         "matrix": {"win_rate": comb_wr, "games": comb_n, "split_1st_2nd": comb_sp},
         "matrices": {
             "combined": {"label": "Combinado", "codes": op_codes, "win_rate": comb_wr, "games": comb_n, "split_1st_2nd": comb_sp},
-            "oplay": {"label": "OPlayTCG", "codes": op_codes, "win_rate": op_wr, "games": op_n, "split_1st_2nd": op_sp, "total_games": int(oplay["slice"]["n"])},
+            "oplay": {"label": "OPlayTCG", "codes": op_codes, "win_rate": op_wr, "games": op_n, "split_1st_2nd": op_sp, "total_games": oplay_total_games},
             **({"tcgm": tcgm} if tcgm else {}),
         },
         "card_catalog": card_catalog,
@@ -564,7 +845,8 @@ def main() -> int:
         "tournaments": cats["todos"]["tournaments"],
     }
     atomic_write_json(DATA_PATH, payload)
-    print(f"Sucesso! {len(parsed_events)} torneios, {oplay['slice']['n']:,} jogos OPlayTCG ({fmt_brt(dt)}).")
+    status_oplay = "ao vivo" if oplay is not None else "preservado"
+    print(f"Sucesso! {len(parsed_events)} torneios, {oplay_total_games:,} jogos OPlayTCG ({status_oplay}) ({fmt_brt(dt)}).")
     return 0
 
 

@@ -2,8 +2,8 @@ name: Atualizar Metagame OP18 & Publicar GitHub Pages
 
 on:
   schedule:
-    # 08:00 e 20:00 no horário de Brasília (UTC-3)
-    - cron: '0 11,23 * * *'
+    # 08:17 e 20:17 no horário de Brasília (UTC-3), fora do pico :00 do GitHub
+    - cron: '17 11,23 * * *'
   workflow_dispatch:
   push:
     branches: [ main ]
@@ -27,6 +27,7 @@ jobs:
   update-data:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       changed: ${{ steps.commit.outputs.changed }}
     steps:
@@ -47,7 +48,7 @@ jobs:
           pip install -r .github/scripts/requirements.txt
           playwright install --with-deps chromium
 
-      - name: Executar coleta (Egman Events + TCG Matchmaking) e recálculo do EV
+      - name: Executar coleta (Egman Events + OPlayTCG + TCG Matchmaking) e recálculo
         env:
           OPTCG_FORMAT: OP18
           TCGMATCHMAKING_STORAGE_STATE: ${{ secrets.TCGMATCHMAKING_STORAGE_STATE }}
@@ -63,7 +64,7 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add data/meta_data.json
-            git commit -m "chore(data): atualizar meta OP18 via Egman Events [$(date -u '+%Y-%m-%d %H:%M UTC')]"
+            git commit -m "chore(data): atualizar meta OP18 [$(date -u '+%Y-%m-%d %H:%M UTC')]"
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
