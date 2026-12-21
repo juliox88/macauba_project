@@ -2000,12 +2000,12 @@ ${catalogList}`,
       pill.addEventListener("click", () => setScope(pill.dataset.scope));
     });
 
-    document.getElementById("leader-search").addEventListener("input", (e) => {
+    document.getElementById("leader-search")?.addEventListener("input", (e) => {
       state.searchQuery = e.target.value;
       renderRankingView();
     });
 
-    document.getElementById("player-search").addEventListener("input", (e) => {
+    document.getElementById("player-search")?.addEventListener("input", (e) => {
       state.playerSearch = e.target.value;
       renderPlayersView();
     });
@@ -2023,7 +2023,7 @@ ${catalogList}`,
       });
     });
 
-    document.getElementById("export-players-csv-btn").addEventListener("click", exportPlayersCsv);
+    document.getElementById("export-players-csv-btn")?.addEventListener("click", exportPlayersCsv);
 
     document.querySelectorAll(".color-chip").forEach((chip) => {
       chip.addEventListener("click", () => {
@@ -2150,8 +2150,8 @@ ${catalogList}`,
   async function init() {
     try {
       const [leadersRes, dataRes] = await Promise.all([
-        fetch("data/leaders.json"),
-        fetch("data/tournaments.json"),
+        fetch("data/leaders.json?v=20261220-3", { cache: "no-cache" }),
+        fetch("data/tournaments.json?v=20261220-3", { cache: "no-cache" }),
       ]);
       const leadersJson = await leadersRes.json();
       const dataJson = await dataRes.json();
