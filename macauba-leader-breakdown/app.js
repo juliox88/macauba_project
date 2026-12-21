@@ -407,9 +407,16 @@
     const { rows, totalEditions, editionsWithData, totalEntries, totalTopCuts } = summary;
     const isSingle = totalEditions === 1;
 
-    const mostTitles = [...rows]
+    const titleCandidates = [...rows]
       .filter((r) => r.titles > 0)
-      .sort((a, b) => b.titles - a.titles || b.podiums - a.podiums || b.tops - a.tops || (b.win_rate ?? -1) - (a.win_rate ?? -1))[0];
+      .sort((a, b) => b.titles - a.titles || b.podiums - a.podiums || b.tops - a.tops || (b.win_rate ?? -1) - (a.win_rate ?? -1));
+    const mostTitles = titleCandidates[0];
+    const tiedTitlesOthers = mostTitles
+      ? titleCandidates.filter((r) => r.code !== mostTitles.code && r.titles === mostTitles.titles)
+      : [];
+    const tiedTitlesTooltip = tiedTitlesOthers.length
+      ? `Empatados com ${mostTitles.titles} ${mostTitles.titles === 1 ? "título" : "títulos"}: ${tiedTitlesOthers.map((r) => `${r.name} (${r.code})`).join(", ")}. Desempate por pódios, Tops e taxa de vitória.`
+      : "";
 
     const mostConsistent = [...rows]
       .filter((r) => r.tops > 0)
@@ -455,10 +462,10 @@
         </div>
       </div>
 
-      <div class="kpi-card kpi-gold ${mostTitles ? "clickable" : ""}" ${mostTitles ? `data-open-leader="${esc(mostTitles.code)}"` : ""}>
+      <div class="kpi-card kpi-gold ${mostTitles ? "clickable" : ""}" ${mostTitles ? `data-open-leader="${esc(mostTitles.code)}"` : ""} ${tiedTitlesTooltip ? `title="${esc(tiedTitlesTooltip)}"` : ""}>
         <div class="kpi-label">
-          <span>🏆 Líder Mais Vitorioso</span>
-          <span>1º Lugar</span>
+          <span>🏆 Líder com Mais Títulos</span>
+          <span>${tiedTitlesOthers.length ? `+${tiedTitlesOthers.length} empatados` : "1º Lugar"}</span>
         </div>
         ${mostTitles ? `
           <div class="kpi-main">
@@ -909,13 +916,14 @@
     const edLogsHtml = row.editionLogs
       .map((log) => {
         const topSummary = log.standings.length
-          ? log.standings
+          ? `<span style="color:var(--text-muted)">Top Cut:</span> ` +
+            log.standings
               .map((s) => {
                 const badge = s.place === 1 ? "🏆 1º" : s.place === 2 ? "🥈 2º" : s.place === 3 ? "🥉 3º" : `${s.place}º`;
                 return `<strong>${badge}</strong> ${esc(s.player)} (${s.wins}-${s.losses})`;
               })
               .join(" · ")
-          : `<span style="color:var(--text-muted)">Sem Top Cut registrado nesta edição</span>`;
+          : `<span style="color:var(--text-muted)">Não chegou ao Top Cut nesta edição</span>`;
 
         return `
           <div class="modal-ed-item">
@@ -924,7 +932,7 @@
               <span style="color:var(--text-muted); font-size:12px"> · ${fmtDateBR(log.date)} · ${esc(log.format || "")}</span>
               <div style="font-size:12.5px; margin-top:4px">${topSummary}</div>
             </div>
-            <span class="count-pill">${log.playersQty} ${log.playersQty === 1 ? "jogador" : "jogadores"}</span>
+            <span class="count-pill" title="Quantos jogadores usaram este líder nesta edição">Usado por ${log.playersQty} ${log.playersQty === 1 ? "jogador" : "jogadores"}</span>
           </div>
         `;
       })
