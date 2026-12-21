@@ -385,6 +385,32 @@ code {
   gap: 6px;
   flex-wrap: wrap;
 }
+.kpi-tied-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.kpi-tied-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px 3px 3px;
+  border-radius: 999px;
+  background: rgba(201, 143, 63, 0.14);
+  border: 1px solid rgba(247, 227, 135, 0.36);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.13s, background 0.14s, border-color 0.14s;
+}
+.kpi-tied-chip:hover {
+  transform: translateY(-1px);
+  background: rgba(201, 143, 63, 0.28);
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+}
 
 /* Single Edition Strip */
 .edition-strip {

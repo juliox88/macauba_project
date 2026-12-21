@@ -586,14 +586,21 @@
 
     const titleCandidates = [...rows]
       .filter((r) => r.titles > 0)
-      .sort((a, b) => b.titles - a.titles || b.podiums - a.podiums || b.tops - a.tops || (b.win_rate ?? -1) - (a.win_rate ?? -1));
+      .sort((a, b) => b.titles - a.titles || b.points - a.points || b.podiums - a.podiums || b.tops - a.tops || (b.win_rate ?? -1) - (a.win_rate ?? -1));
     const mostTitles = titleCandidates[0];
-    const tiedTitlesOthers = mostTitles
-      ? titleCandidates.filter((r) => r.code !== mostTitles.code && r.titles === mostTitles.titles)
+    const topTitleLeaders = mostTitles
+      ? titleCandidates.filter((r) => r.titles === mostTitles.titles)
       : [];
-    const tiedTitlesTooltip = tiedTitlesOthers.length
-      ? `Empatados com ${mostTitles.titles} ${mostTitles.titles === 1 ? "título" : "títulos"}: ${tiedTitlesOthers.map((r) => `${r.name} (${r.code})`).join(", ")}. Desempate por pódios, Tops e taxa de vitória.`
-      : "";
+    const shortKpiName = (n) =>
+      String(n || "")
+        .replace(/^Portgas D\.\s*/i, "")
+        .replace(/^Monkey D\.\s*/i, "")
+        .replace(/^Marshall D\.\s*/i, "")
+        .replace(/^Rocks D\.\s*/i, "")
+        .replace(/^Dracule\s+/i, "")
+        .replace(/^Nefeltari\s+/i, "")
+        .replace(/^Charlotte\s+/i, "")
+        .replace(/^Donquixote\s+/i, "");
 
     const mostConsistent = [...rows]
       .filter((r) => r.tops > 0)
@@ -641,10 +648,32 @@
         </div>
       </div>
 
-      <div class="kpi-card kpi-gold ${mostTitles ? "clickable" : ""}" ${mostTitles ? `data-open-leader="${esc(mostTitles.code)}"` : ""} ${tiedTitlesTooltip ? `title="${esc(tiedTitlesTooltip)}"` : ""}>
+      ${topTitleLeaders.length > 1 ? `
+      <div class="kpi-card kpi-gold">
+        <div class="kpi-label">
+          <span>🏆 Líderes com Mais Títulos</span>
+          <span>${mostTitles.titles} ${mostTitles.titles === 1 ? "título" : "títulos"} cada</span>
+        </div>
+        <div class="kpi-tied-list">
+          ${topTitleLeaders
+            .map(
+              (l) => `
+              <button type="button" class="kpi-tied-chip" data-open-leader="${esc(l.code)}" title="${esc(l.name)} (${esc(l.code)}) · ${l.titles} ${l.titles === 1 ? "título" : "títulos"} · ${l.points} pts · ${l.wins}V-${l.losses}D">
+                ${leaderAvatarHtml(l.code, "ldr-avatar-xs")}
+                <span>${esc(shortKpiName(l.name))}</span>
+              </button>`
+            )
+            .join("")}
+        </div>
+        <div class="kpi-sub">
+          <span>Empate entre ${topTitleLeaders.length} líderes · clique para detalhar</span>
+        </div>
+      </div>
+      ` : `
+      <div class="kpi-card kpi-gold ${mostTitles ? "clickable" : ""}" ${mostTitles ? `data-open-leader="${esc(mostTitles.code)}"` : ""}>
         <div class="kpi-label">
           <span>🏆 Líder com Mais Títulos</span>
-          <span>${tiedTitlesOthers.length ? `+${tiedTitlesOthers.length} empatados` : "1º Lugar"}</span>
+          <span>1º Lugar</span>
         </div>
         ${mostTitles ? `
           <div class="kpi-main">
@@ -660,6 +689,7 @@
           </div>
         ` : `<div class="kpi-sub">Sem títulos registrados neste recorte.</div>`}
       </div>
+      `}
 
       <div class="kpi-card ${mostConsistent ? "clickable" : ""}" ${mostConsistent ? `data-open-leader="${esc(mostConsistent.code)}"` : ""}>
         <div class="kpi-label">
