@@ -745,6 +745,28 @@ code {
 }
 .trophy-pill.zero { background: transparent; color: var(--text-muted); border-color: transparent; font-weight: 500; }
 
+.points-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 54px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-family: "Outfit", sans-serif;
+  font-weight: 800;
+  font-size: 13.5px;
+  background: linear-gradient(135deg, rgba(230, 115, 36, 0.24), rgba(201, 143, 63, 0.22));
+  color: var(--gold-bright);
+  border: 1px solid rgba(230, 115, 36, 0.5);
+  font-variant-numeric: tabular-nums;
+}
+.points-pill.zero {
+  background: transparent;
+  color: var(--text-muted);
+  border-color: transparent;
+  font-weight: 500;
+}
+
 .table-footnote {
   margin-top: 12px;
   font-size: 12px;

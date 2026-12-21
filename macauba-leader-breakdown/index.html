@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261220-3" />
+  <link rel="stylesheet" href="styles.css?v=20261220-4" />
 </head>
 <body>
   <!-- Cabeçalho fixo + Navegação + Filtro de Edição -->
@@ -129,8 +129,9 @@
                 <th class="num" data-sort="appearances" title="Total de jogadores que usaram este líder nas edições selecionadas">Presenças</th>
                 <th class="num" data-sort="wins" title="Soma de vitórias e derrotas registradas nos reports">Vitórias / Derrotas</th>
                 <th class="num" data-sort="win_rate" title="Porcentagem de vitórias com base nos placares registrados">Taxa de Vitória (%)</th>
-                <th class="num sort-active" data-sort="tops" title="Quantas vezes o líder terminou no Top Cut">Vezes no Top</th>
+                <th class="num" data-sort="tops" title="Quantas vezes o líder terminou no Top Cut">Vezes no Top</th>
                 <th class="num" data-sort="titles" title="Títulos de 1º lugar (e pódios no Top 3)">Títulos (1º lugar)</th>
+                <th class="num sort-active" data-sort="points" title="Pontuação acumulada pela tabela oficial de Jogadores/Torneio (J/T × colocação 1º ao 8º)">Pontos</th>
               </tr>
             </thead>
             <tbody id="leader-tbody"></tbody>
@@ -138,7 +139,7 @@
         </div>
 
         <div class="table-footnote">
-          <span>💡 <strong>Presenças</strong> soma todos os jogadores que levaram o líder (Meta Breakdown completo de cada post). <strong>Vitórias / Derrotas</strong> e <strong>Taxa de Vitória</strong> somam os placares publicados nos Top Cuts oficiais do Instagram <code>@macaubatcg</code>.</span>
+          <span>💡 <strong>Presenças</strong> soma todos os jogadores que levaram o líder (Meta Breakdown completo de cada post). <strong>Vitórias / Derrotas</strong> e <strong>Taxa de Vitória</strong> somam os placares publicados nos Top Cuts. <strong>Pontos</strong> segue a tabela oficial <code>J/T</code> (nº de pessoas no torneio × colocação do 1º ao 8º lugar).</span>
         </div>
       </article>
     </section>
@@ -399,6 +400,7 @@
           <li><strong>Vitórias / Derrotas e Taxa de Vitória (%):</strong> somam todos os placares (<code>5-0</code>, <code>4-1</code>, <code>3-2</code>...) registrados nos Top Cuts publicados no Instagram.</li>
           <li><strong>Vezes no Top:</strong> quantas vezes o líder apareceu no Top Cut e sua taxa de conversão.</li>
           <li><strong>Títulos (1º lugar):</strong> quantos torneios aquele líder venceu, além do total de pódios (Top 3).</li>
+          <li><strong>Pontos (Tabela J/T):</strong> pontuação oficial baseada na quantidade de jogadores do torneio (4 a 49+) e na colocação obtida do 1º ao 8º lugar.</li>
         </ul>
         <h3>Como adicionar novas edições?</h3>
         <p>Abra a aba <strong>📷 Importar Reports</strong>, arraste os prints do novo post do <code>@macaubatcg</code> (ou selecione uma pasta) e clique em <strong>Ler imagens</strong>. Você também pode editar diretamente <code>data/tournaments.json</code> ou a planilha <code>data/macauba_breakdown.csv</code>.</p>
@@ -412,6 +414,6 @@
   <!-- Toast de feedback -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=20261220-3"></script>
+  <script src="app.js?v=20261220-4"></script>
 </body>
 </html>

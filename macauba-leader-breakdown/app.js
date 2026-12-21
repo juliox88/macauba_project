@@ -22,6 +22,65 @@
     Yellow: "Amarelo",
   };
 
+  // Tabela oficial de pontos Macaúba TCG: J/T (qtd de pessoas no torneio) -> [1º, 2º, 3º, 4º, 5º, 6º, 7º, 8º]
+  const POINTS_TABLE = {
+    4:  [3, 1, 0, 0, 0, 0, 0, 0],
+    5:  [3, 1, 1, 0, 0, 0, 0, 0],
+    6:  [3, 2, 1, 0, 0, 0, 0, 0],
+    7:  [3, 2, 1, 1, 0, 0, 0, 0],
+    8:  [4, 2, 1, 1, 0, 0, 0, 0],
+    9:  [4, 3, 1, 1, 0, 0, 0, 0],
+    10: [4, 3, 2, 1, 0, 0, 0, 0],
+    11: [4, 3, 2, 2, 0, 0, 0, 0],
+    12: [5, 3, 2, 2, 0, 0, 0, 0],
+    13: [5, 3, 2, 2, 1, 0, 0, 0],
+    14: [5, 3, 2, 2, 1, 1, 0, 0],
+    15: [5, 3, 2, 2, 1, 1, 1, 0],
+    16: [5, 3, 2, 2, 1, 1, 1, 1],
+    17: [5, 4, 2, 2, 1, 1, 1, 1],
+    18: [6, 4, 3, 2, 1, 1, 1, 1],
+    19: [6, 4, 3, 2, 1, 1, 1, 1],
+    20: [6, 4, 3, 3, 1, 1, 1, 1],
+    21: [6, 4, 3, 3, 2, 1, 1, 1],
+    22: [6, 4, 3, 3, 2, 2, 1, 1],
+    23: [6, 4, 3, 3, 2, 2, 2, 1],
+    24: [6, 4, 3, 3, 2, 2, 2, 2],
+    25: [7, 4, 3, 3, 2, 2, 2, 2],
+    26: [7, 5, 3, 3, 2, 2, 2, 2],
+    27: [7, 5, 4, 3, 2, 2, 2, 2],
+    28: [7, 5, 4, 4, 2, 2, 2, 2],
+    29: [7, 5, 4, 4, 3, 2, 2, 2],
+    30: [7, 5, 4, 4, 3, 3, 2, 2],
+    31: [7, 5, 4, 4, 3, 3, 3, 2],
+    32: [7, 5, 4, 4, 3, 3, 3, 3],
+    33: [8, 5, 4, 4, 3, 3, 3, 3],
+    34: [8, 6, 4, 4, 3, 3, 3, 3],
+    35: [8, 6, 5, 4, 3, 3, 3, 3],
+    36: [8, 6, 5, 5, 3, 3, 3, 3],
+    37: [8, 6, 5, 5, 4, 3, 3, 3],
+    38: [8, 6, 5, 5, 4, 4, 3, 3],
+    39: [8, 6, 5, 5, 4, 4, 4, 3],
+    40: [8, 6, 5, 5, 4, 4, 4, 4],
+    41: [9, 6, 5, 5, 4, 4, 4, 4],
+    42: [9, 7, 5, 5, 4, 4, 4, 4],
+    43: [9, 7, 6, 5, 4, 4, 4, 4],
+    44: [9, 7, 6, 6, 4, 4, 4, 4],
+    45: [9, 7, 6, 6, 5, 4, 4, 4],
+    46: [9, 7, 6, 6, 5, 5, 4, 4],
+    47: [9, 7, 6, 6, 5, 5, 5, 4],
+    48: [9, 7, 6, 6, 5, 5, 5, 5],
+    49: [10, 7, 6, 6, 5, 5, 5, 5],
+  };
+
+  function getTournamentPoints(playersCount, place) {
+    const p = Math.round(Number(playersCount) || 0);
+    const pl = Math.round(Number(place) || 0);
+    if (p < 4 || pl < 1 || pl > 8) return 0;
+    const clamped = Math.min(49, Math.max(4, p));
+    const row = POINTS_TABLE[clamped];
+    return row ? (row[pl - 1] || 0) : 0;
+  }
+
   const state = {
     leaders: {},
     imageBase: "https://img.egmanevents.com/optcg/",
@@ -35,7 +94,7 @@
     colorFilter: "all",
     searchQuery: "",
     onlyTop: false,
-    sortKey: "tops",
+    sortKey: "points",
     sortDir: "desc",
     playerSearch: "",
     playerSortKey: "tops",
@@ -371,6 +430,7 @@
           top_conversion: 0,
           titles: 0,
           podiums: 0,
+          points: 0,
           editionLogs: [],
         });
       }
@@ -401,17 +461,22 @@
         const playersQty = Math.max(metaQty, stList.length);
         edEntrySum += playersQty;
 
-        let edWins = 0, edLosses = 0, edTies = 0, edTops = 0, edTitles = 0, edPodiums = 0;
+        let edWins = 0, edLosses = 0, edTies = 0, edTops = 0, edTitles = 0, edPodiums = 0, edPoints = 0;
+        const edPlayersCount = Number(ed.players || 0);
+        const enrichedStandings = [];
         for (const s of stList) {
           const w = Number(s.wins || 0);
           const l = Number(s.losses || 0);
           const t = Number(s.ties || 0);
+          const pts = s.is_top !== false ? getTournamentPoints(edPlayersCount, s.place) : 0;
           edWins += w;
           edLosses += l;
           edTies += t;
+          edPoints += pts;
           if (s.is_top !== false) edTops += 1;
           if (Number(s.place) === 1) edTitles += 1;
           if (Number(s.place) >= 1 && Number(s.place) <= 3) edPodiums += 1;
+          enrichedStandings.push({ ...s, points: pts });
         }
 
         row.appearances += playersQty;
@@ -423,18 +488,21 @@
         row.tops += edTops;
         row.titles += edTitles;
         row.podiums += edPodiums;
+        row.points += edPoints;
 
         row.editionLogs.push({
           editionId: ed.id,
           label: ed.label,
           date: ed.date,
           format: ed.format,
+          edPlayers: edPlayersCount,
           playersQty,
-          standings: stList,
+          standings: enrichedStandings,
           wins: edWins,
           losses: edLosses,
           tops: edTops,
           titles: edTitles,
+          points: edPoints,
         });
 
         totalTopCuts += edTops;
@@ -711,12 +779,15 @@
           vb = b.titles * 100 + b.podiums;
           break;
         case "tops":
+          va = a.tops; vb = b.tops; break;
+        case "points":
         case "rank":
         default:
-          va = a.tops; vb = b.tops; break;
+          va = a.points; vb = b.points; break;
       }
       if (va !== vb) return dir * (va - vb);
       return (
+        b.points - a.points ||
         b.titles - a.titles ||
         b.tops - a.tops ||
         b.appearances - a.appearances ||
@@ -744,7 +815,7 @@
       const singleNoData = summary.totalEditions === 1 && summary.editions[0].has_leader_data === false;
       tbody.innerHTML = `
         <tr>
-          <td colspan="7" style="text-align:center; padding: 34px; color: var(--text-muted);">
+          <td colspan="8" style="text-align:center; padding: 34px; color: var(--text-muted);">
             ${singleNoData
               ? `O post oficial da <strong>${esc(summary.editions[0].label)}</strong> contém apenas fotos do evento (sem tabela de líderes). Você pode adicionar a tabela na aba <strong>Importar Reports</strong>.`
               : `Nenhum líder encontrado com os filtros selecionados.`}
@@ -825,6 +896,9 @@
             <td class="num">${wrHtml}</td>
             <td class="num">${topsHtml}</td>
             <td class="num">${titlesHtml}</td>
+            <td class="num">
+              <span class="points-pill ${r.points > 0 ? "" : "zero"}">${r.points > 0 ? `${r.points} pts` : "0"}</span>
+            </td>
           </tr>
         `;
       })
@@ -1311,7 +1385,8 @@
             log.standings
               .map((s) => {
                 const badge = s.place === 1 ? "🏆 1º" : s.place === 2 ? "🥈 2º" : s.place === 3 ? "🥉 3º" : `${s.place}º`;
-                return `<strong>${badge}</strong> ${esc(s.player)} (${s.wins}-${s.losses})`;
+                const ptsTag = s.points > 0 ? ` <span style="color:var(--gold-bright)">+${s.points} pts</span>` : "";
+                return `<strong>${badge}</strong> ${esc(s.player)} (${s.wins}-${s.losses})${ptsTag}`;
               })
               .join(" · ")
           : `<span style="color:var(--text-muted)">Não chegou ao Top Cut nesta edição</span>`;
@@ -1347,6 +1422,10 @@
 
       <div class="modal-kpi-strip">
         <div class="modal-kpi">
+          <div class="modal-kpi-lbl">Pontos (J/T)</div>
+          <div class="modal-kpi-val">${row.points} pts</div>
+        </div>
+        <div class="modal-kpi">
           <div class="modal-kpi-lbl">Presenças</div>
           <div class="modal-kpi-val">${row.appearances}</div>
         </div>
@@ -1355,12 +1434,8 @@
           <div class="modal-kpi-val" style="color:${row.win_rate !== null && row.win_rate >= 60 ? "#4ade80" : "var(--gold-bright)"}">${fmtPct(row.win_rate)}</div>
         </div>
         <div class="modal-kpi">
-          <div class="modal-kpi-lbl">Vezes no Top</div>
-          <div class="modal-kpi-val" style="color:#8fd0f5">${row.tops}</div>
-        </div>
-        <div class="modal-kpi">
-          <div class="modal-kpi-lbl">Títulos (1º)</div>
-          <div class="modal-kpi-val">🏆 ${row.titles}</div>
+          <div class="modal-kpi-lbl">Tops / Títulos</div>
+          <div class="modal-kpi-val" style="color:#8fd0f5">${row.tops} · 🏆 ${row.titles}</div>
         </div>
       </div>
 
@@ -1823,7 +1898,7 @@ ${catalogList}`,
   function exportRankingCsv() {
     const summary = computeBreakdown(getActiveEditions());
     const rows = getSortedFilteredRows(summary.rows);
-    const header = ["Posicao", "Codigo", "Lider", "Cores", "Presencas", "Participacao_%", "Vitorias", "Derrotas", "Taxa_Vitoria_%", "Vezes_no_Top", "Conversao_Top_%", "Titulos_1Lugar", "Podios_Top3"];
+    const header = ["Posicao", "Codigo", "Lider", "Cores", "Presencas", "Participacao_%", "Vitorias", "Derrotas", "Taxa_Vitoria_%", "Vezes_no_Top", "Conversao_Top_%", "Titulos_1Lugar", "Podios_Top3", "Pontos"];
     const lines = [header.join(",")];
     rows.forEach((r, idx) => {
       const cols = (r.colors || []).map((c) => OP_COLOR_PT[c] || c).join("/");
@@ -1841,6 +1916,7 @@ ${catalogList}`,
         r.top_conversion.toFixed(1),
         r.titles,
         r.podiums,
+        r.points,
       ].join(","));
     });
     downloadFile("macauba_leader_ranking.csv", "\uFEFF" + lines.join("\n"), "text/csv;charset=utf-8");
@@ -2150,8 +2226,8 @@ ${catalogList}`,
   async function init() {
     try {
       const [leadersRes, dataRes] = await Promise.all([
-        fetch("data/leaders.json?v=20261220-3", { cache: "no-cache" }),
-        fetch("data/tournaments.json?v=20261220-3", { cache: "no-cache" }),
+        fetch("data/leaders.json?v=20261220-4", { cache: "no-cache" }),
+        fetch("data/tournaments.json?v=20261220-4", { cache: "no-cache" }),
       ]);
       const leadersJson = await leadersRes.json();
       const dataJson = await dataRes.json();
